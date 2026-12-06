@@ -8,6 +8,7 @@ lifecycle = "2.10.0"
 composeBom = "2026.11.01"
 navigation3 = "1.2.2"
 backdrop = "2.0.2"
+media3 = "1.11.1"
 ktor = "3.5.1"
 coil3 = "3.6.1"
 hilt = "2.60.1"
@@ -39,6 +40,10 @@ androidx-compose-material-icons-extended = { group = "androidx.compose.material"
 # Navigation 3
 androidx-navigation3-runtime = { group = "androidx.navigation3", name = "navigation3-runtime", version.ref = "navigation3" }
 androidx-navigation3-ui = { group = "androidx.navigation3", name = "navigation3-ui", version.ref = "navigation3" }
+
+# Media3 (System MediaSession, Lock-Screen & Notification Controls)
+androidx-media3-common = { group = "androidx.media3", name = "media3-common", version.ref = "media3" }
+androidx-media3-session = { group = "androidx.media3", name = "media3-session", version.ref = "media3" }
 
 # Liquid Glass (Kyant0/AndroidLiquidGlass - real optical lensing & refraction)
 kyant-backdrop = { group = "io.github.kyant0", name = "backdrop", version.ref = "backdrop" }

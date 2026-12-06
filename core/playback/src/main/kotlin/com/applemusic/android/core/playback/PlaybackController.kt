@@ -7,8 +7,10 @@ import kotlinx.coroutines.flow.StateFlow
 
 interface PlaybackController {
     val snapshot: StateFlow<PlaybackSnapshot>
+    val queue: StateFlow<List<Song>>
 
     fun playSong(song: Song)
+    fun playQueue(songs: List<Song>, startIndex: Int = 0)
     fun togglePlayPause()
     fun skipToNext()
     fun skipToPrevious()
