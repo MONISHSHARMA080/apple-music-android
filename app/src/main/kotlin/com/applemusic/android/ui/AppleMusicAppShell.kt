@@ -1,5 +1,8 @@
 package com.applemusic.android.ui
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,7 +15,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -26,6 +31,8 @@ import com.applemusic.android.core.playback.PlaybackController
 import com.applemusic.android.feature.home.HomeScreen
 import com.applemusic.android.feature.library.LibraryScreen
 import com.applemusic.android.feature.newtab.NewTabScreen
+import com.applemusic.android.feature.nowplaying.AccountSheet
+import com.applemusic.android.feature.nowplaying.NowPlayingSheet
 import com.applemusic.android.feature.radio.RadioScreen
 import com.applemusic.android.feature.search.SearchScreen
 import com.applemusic.android.navigation.AppleMusicPrimaryDestinations
@@ -37,13 +44,15 @@ import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 @Composable
 fun AppleMusicAppShell(
     playbackController: PlaybackController,
-    onOpenNowPlaying: () -> Unit = {},
-    onOpenAccount: () -> Unit = {},
+    onLaunchSignIn: () -> Unit,
 ) {
     val backdrop = rememberLayerBackdrop()
     val backStack = remember { mutableStateListOf<AppleMusicTab>(AppleMusicTab.Home) }
     val activeTab = backStack.lastOrNull() ?: AppleMusicTab.Home
     val playbackSnapshot by playbackController.snapshot.collectAsStateWithLifecycle()
+
+    var showNowPlaying by remember { mutableStateOf(false) }
+    var showAccount by remember { mutableStateOf(false) }
 
     val primaryTabs = remember {
         AppleMusicPrimaryDestinations.map { LiquidTabItem(it.route, it.label, it.icon) }
@@ -67,7 +76,7 @@ fun AppleMusicAppShell(
                 backStack = backStack,
                 onBack = { if (backStack.size > 1) backStack.removeAt(backStack.lastIndex) },
                 entryProvider = entryProvider {
-                    entry<AppleMusicTab.Home> { HomeScreen(onOpenAccount = onOpenAccount) }
+                    entry<AppleMusicTab.Home> { HomeScreen(onOpenAccount = { showAccount = true }) }
                     entry<AppleMusicTab.New> { NewTabScreen() }
                     entry<AppleMusicTab.Radio> { RadioScreen() }
                     entry<AppleMusicTab.Library> { LibraryScreen() }
@@ -89,7 +98,7 @@ fun AppleMusicAppShell(
                 snapshot = playbackSnapshot,
                 onTogglePlayPause = playbackController::togglePlayPause,
                 onSkipNext = playbackController::skipToNext,
-                onOpenNowPlaying = onOpenNowPlaying,
+                onOpenNowPlaying = { showNowPlaying = true },
             )
 
             LiquidBottomTabBar(
@@ -103,6 +112,21 @@ fun AppleMusicAppShell(
                         backStack.add(route)
                     }
                 },
+            )
+        }
+
+        AnimatedVisibility(
+            visible = showNowPlaying,
+            enter = slideInVertically(initialOffsetY = { it }),
+            exit = slideOutVertically(targetOffsetY = { it }),
+        ) {
+            NowPlayingSheet(onDismiss = { showNowPlaying = false })
+        }
+
+        if (showAccount) {
+            AccountSheet(
+                onDismiss = { showAccount = false },
+                onLaunchSignIn = onLaunchSignIn,
             )
         }
     }
