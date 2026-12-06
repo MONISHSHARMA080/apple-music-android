@@ -27,6 +27,21 @@ class MockPlaybackControllerTest {
     }
 
     @Test
+    fun playNextAndPlayLastMutateQueueInOrder() {
+        val controller = MockPlaybackController()
+        val song1 = Song("q1", "First", "Artist", "Album", 180_000L)
+        val song2 = Song("q2", "Second", "Artist", "Album", 180_000L)
+        val nextSong = Song("q-next", "Up Next", "Artist", "Album", 180_000L)
+        val lastSong = Song("q-last", "At End", "Artist", "Album", 180_000L)
+
+        controller.playQueue(listOf(song1, song2), startIndex = 0)
+        controller.playNext(nextSong)
+        controller.playLast(lastSong)
+
+        assertEquals(listOf("q1", "q-next", "q2", "q-last"), controller.snapshot.value.queue.map { it.id })
+    }
+
+    @Test
     fun seekToClampsAndModesToggleCleanly() {
         val controller = MockPlaybackController()
         controller.seekTo(999_999L)

@@ -31,9 +31,6 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -51,12 +48,6 @@ import com.applemusic.android.core.model.LiquidGlassAppearance
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 
-/**
- * Full-height iOS 26 Liquid Glass Account & Settings modal sheet:
- * - Floating Liquid Glass header bar with glass Done capsule
- * - Grouped iOS-style rounded cards for Profile, Liquid Glass Clear/Tinted appearance with live preview,
- *   Audio Quality (Lossless / Hi-Res / Dolby Atmos), and Playback toggles (AutoMix / Sound Check)
- */
 @Composable
 fun AccountSheet(
     onDismiss: () -> Unit,
@@ -66,8 +57,9 @@ fun AccountSheet(
     val authState by viewModel.authState.collectAsStateWithLifecycle()
     val preferredQuality by viewModel.preferredAudioQuality.collectAsStateWithLifecycle()
     val glassAppearance by viewModel.liquidGlassAppearance.collectAsStateWithLifecycle()
-    var soundCheckEnabled by remember { mutableStateOf(true) }
-    var animatedArtEnabled by remember { mutableStateOf(true) }
+    val soundCheckEnabled by viewModel.soundCheckEnabled.collectAsStateWithLifecycle()
+    val animatedArtEnabled by viewModel.animatedArtworkEnabled.collectAsStateWithLifecycle()
+    val reduceMotionEnabled by viewModel.reduceMotionEnabled.collectAsStateWithLifecycle()
     val backdrop = rememberLayerBackdrop()
 
     Box(
@@ -84,7 +76,6 @@ fun AccountSheet(
             contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 76.dp, bottom = 40.dp),
             verticalArrangement = Arrangement.spacedBy(22.dp),
         ) {
-            // Profile & Apple Music Subscription Card
             item {
                 val statusLabel = when (val state = authState) {
                     is MusicAuthState.Authorized -> "Apple Music Connected"
@@ -148,7 +139,6 @@ fun AccountSheet(
                 }
             }
 
-            // Liquid Glass Appearance Card (Clear vs Tinted + Live Preview)
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     SettingsSectionTitle("LIQUID GLASS APPEARANCE")
@@ -187,7 +177,6 @@ fun AccountSheet(
                 }
             }
 
-            // Audio Quality Card
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     SettingsSectionTitle("AUDIO QUALITY")
@@ -228,30 +217,35 @@ fun AccountSheet(
                 }
             }
 
-            // Playback & Motion Settings Card
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    SettingsSectionTitle("PLAYBACK & MOTION")
+                    SettingsSectionTitle("PLAYBACK & ACCESSIBILITY")
                     SettingsCard {
                         SettingsToggleRow(
                             title = "Sound Check",
                             subtitle = "Keep playback volume consistent across tracks",
                             checked = soundCheckEnabled,
-                            onCheckedChange = { soundCheckEnabled = it },
+                            onCheckedChange = viewModel::setSoundCheckEnabled,
                         )
                         HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f))
                         SettingsToggleRow(
                             title = "Animated Album Art",
                             subtitle = "Full-bleed motion art on Album & Now Playing pages",
                             checked = animatedArtEnabled,
-                            onCheckedChange = { animatedArtEnabled = it },
+                            onCheckedChange = viewModel::setAnimatedArtworkEnabled,
+                        )
+                        HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f))
+                        SettingsToggleRow(
+                            title = "Reduce Liquid Glass Motion",
+                            subtitle = "Minimizes spring & refraction animations (iOS 26.4)",
+                            checked = reduceMotionEnabled,
+                            onCheckedChange = viewModel::setReduceMotionEnabled,
                         )
                     }
                 }
             }
         }
 
-        // Floating iOS 26 Liquid Glass Header Bar
         Row(
             modifier = Modifier
                 .align(Alignment.TopCenter)

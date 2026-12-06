@@ -35,6 +35,7 @@ data class LyricLine(
 @HiltViewModel
 class NowPlayingViewModel @Inject constructor(
     private val playbackController: PlaybackController,
+    private val preferencesRepository: UserPreferencesRepository,
 ) : ViewModel() {
 
     val playbackSnapshot: StateFlow<PlaybackSnapshot> = playbackController.snapshot
@@ -45,6 +46,13 @@ class NowPlayingViewModel @Inject constructor(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5_000),
             initialValue = playbackController.snapshot.value.queue,
+        )
+
+    val favoriteIds: StateFlow<Set<String>> = preferencesRepository.favoriteIds
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = emptySet(),
         )
 
     private val _overlayMode = MutableStateFlow(NowPlayingOverlayMode.Artwork)
@@ -64,6 +72,12 @@ class NowPlayingViewModel @Inject constructor(
             NowPlayingOverlayMode.Artwork
         } else {
             target
+        }
+    }
+
+    fun toggleFavorite(songId: String) {
+        viewModelScope.launch {
+            preferencesRepository.toggleFavorite(songId)
         }
     }
 
@@ -108,6 +122,27 @@ class AccountViewModel @Inject constructor(
             initialValue = LiquidGlassAppearance.Clear,
         )
 
+    val soundCheckEnabled: StateFlow<Boolean> =
+        preferencesRepository.soundCheckEnabled.stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = true,
+        )
+
+    val animatedArtworkEnabled: StateFlow<Boolean> =
+        preferencesRepository.animatedArtworkEnabled.stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = true,
+        )
+
+    val reduceMotionEnabled: StateFlow<Boolean> =
+        preferencesRepository.reduceMotionEnabled.stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = false,
+        )
+
     fun selectAudioQuality(quality: AudioQuality) {
         viewModelScope.launch {
             preferencesRepository.setPreferredAudioQuality(quality)
@@ -119,6 +154,18 @@ class AccountViewModel @Inject constructor(
         viewModelScope.launch {
             preferencesRepository.setLiquidGlassAppearance(appearance)
         }
+    }
+
+    fun setSoundCheckEnabled(enabled: Boolean) {
+        viewModelScope.launch { preferencesRepository.setSoundCheckEnabled(enabled) }
+    }
+
+    fun setAnimatedArtworkEnabled(enabled: Boolean) {
+        viewModelScope.launch { preferencesRepository.setAnimatedArtworkEnabled(enabled) }
+    }
+
+    fun setReduceMotionEnabled(enabled: Boolean) {
+        viewModelScope.launch { preferencesRepository.setReduceMotionEnabled(enabled) }
     }
 
     fun signOut() {

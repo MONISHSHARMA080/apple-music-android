@@ -72,6 +72,21 @@ class MockPlaybackController @Inject constructor() : PlaybackController {
         startTicker()
     }
 
+    override fun playNext(song: Song) {
+        _snapshot.update { current ->
+            val mutable = current.queue.toMutableList()
+            val insertIndex = (current.currentIndex + 1).coerceIn(0, mutable.size)
+            mutable.add(insertIndex, song)
+            current.copy(queue = mutable)
+        }
+    }
+
+    override fun playLast(song: Song) {
+        _snapshot.update { current ->
+            current.copy(queue = current.queue + song)
+        }
+    }
+
     override fun togglePlayPause() {
         val nextPlaying = _snapshot.value.status != PlaybackStatus.Playing
         _snapshot.update { current ->

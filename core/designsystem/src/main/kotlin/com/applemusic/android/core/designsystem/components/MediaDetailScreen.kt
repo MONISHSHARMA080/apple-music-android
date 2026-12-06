@@ -27,6 +27,7 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Explicit
 import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -57,13 +58,6 @@ import com.applemusic.android.core.model.Song
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 
-/**
- * Apple Music iOS 26.4 Liquid Glass Album & Playlist detail page:
- * - Full-bleed artwork-tinted background blending into the tracklist
- * - Floating Liquid Glass circular Back + Add/More top controls
- * - Liquid Glass Play & Shuffle capsule buttons refracting the hero backdrop
- * - Clean numbered Album track rows (no duplicate cover thumbnails) vs thumbnail rows for Playlists
- */
 @Composable
 fun MediaDetailScreen(
     id: String,
@@ -78,20 +72,21 @@ fun MediaDetailScreen(
     onPlayTrack: (Song) -> Unit,
     modifier: Modifier = Modifier,
     isAlbum: Boolean = metadata.startsWith("ALBUM", ignoreCase = true),
+    isPinned: Boolean = false,
+    onTogglePin: (() -> Unit)? = null,
+    onTrackMoreClick: ((Song) -> Unit)? = null,
     onArtistClick: ((String) -> Unit)? = null,
 ) {
     val backdrop = rememberLayerBackdrop()
     var isAdded by remember(id) { mutableStateOf(false) }
 
     Box(modifier = modifier.fillMaxSize()) {
-        // Content layer captured by Kyant0 Backdrop for live Liquid Glass refraction
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .layerBackdrop(backdrop)
                 .background(MaterialTheme.colorScheme.background),
         ) {
-            // Full-bleed artwork-derived ambient background
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -169,7 +164,6 @@ fun MediaDetailScreen(
 
                         Spacer(modifier = Modifier.height(20.dp))
 
-                        // iOS 26 Liquid Glass Play & Shuffle capsule pills
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -204,12 +198,14 @@ fun MediaDetailScreen(
                                 number = index + 1,
                                 song = track,
                                 onClick = { onPlayTrack(track) },
+                                onMoreClick = onTrackMoreClick?.let { cb -> { cb(track) } },
                             )
                         } else {
                             SongListRow(
                                 song = track,
                                 rank = index + 1,
                                 onClick = { onPlayTrack(track) },
+                                onMoreClick = onTrackMoreClick?.let { cb -> { cb(track) } },
                             )
                         }
                         if (index < tracks.lastIndex) {
@@ -233,7 +229,7 @@ fun MediaDetailScreen(
             }
         }
 
-        // Floating iOS 26 Liquid Glass Top Bar
+        // Floating iOS 26 Liquid Glass Top Bar (Back + Pin / Add / More)
         Row(
             modifier = Modifier
                 .align(Alignment.TopCenter)
@@ -261,6 +257,19 @@ fun MediaDetailScreen(
                     modifier = Modifier.padding(horizontal = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
+                    if (onTogglePin != null) {
+                        IconButton(
+                            onClick = onTogglePin,
+                            modifier = Modifier.size(40.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.PushPin,
+                                contentDescription = if (isPinned) "Unpin from Library" else "Pin to Library",
+                                tint = if (isPinned) MaterialTheme.colorScheme.primary else Color.White,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+                    }
                     IconButton(
                         onClick = { isAdded = !isAdded },
                         modifier = Modifier.size(40.dp),
@@ -269,17 +278,6 @@ fun MediaDetailScreen(
                             imageVector = if (isAdded) Icons.Rounded.Check else Icons.Rounded.Add,
                             contentDescription = if (isAdded) "In Library" else "Add to Library",
                             tint = if (isAdded) MaterialTheme.colorScheme.primary else Color.White,
-                            modifier = Modifier.size(20.dp),
-                        )
-                    }
-                    IconButton(
-                        onClick = onPlayAll,
-                        modifier = Modifier.size(40.dp),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.MoreHoriz,
-                            contentDescription = "More options",
-                            tint = Color.White,
                             modifier = Modifier.size(20.dp),
                         )
                     }
@@ -294,13 +292,14 @@ private fun AlbumTrackRow(
     number: Int,
     song: Song,
     onClick: () -> Unit,
+    onMoreClick: (() -> Unit)? = null,
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(10.dp))
             .clickable(onClick = onClick)
-            .padding(vertical = 12.dp),
+            .padding(vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -333,11 +332,15 @@ private fun AlbumTrackRow(
                 }
             }
         }
-        Icon(
-            imageVector = Icons.Rounded.MoreHoriz,
-            contentDescription = "Track options",
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(18.dp),
-        )
+        if (onMoreClick != null) {
+            IconButton(onClick = onMoreClick, modifier = Modifier.size(34.dp)) {
+                Icon(
+                    imageVector = Icons.Rounded.MoreHoriz,
+                    contentDescription = "Track options",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(18.dp),
+                )
+            }
+        }
     }
 }

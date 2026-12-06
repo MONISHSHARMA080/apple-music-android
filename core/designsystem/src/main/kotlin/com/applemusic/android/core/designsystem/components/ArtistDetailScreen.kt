@@ -34,10 +34,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -55,25 +51,20 @@ import com.applemusic.android.core.model.Song
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 
-/**
- * Apple Music iOS 26 / 27 Liquid Glass Artist Page:
- * - Full-bleed edge-to-edge hero artist banner blending into the tinted page below
- * - Giant bold Artist Name + circular Apple Music Pink Play button + Liquid Glass Shuffle pill
- * - Floating Liquid Glass circular Back, Favorite Star, and More buttons at the top
- * - Latest Release card, Top Songs, Albums carousel, and About Artist bio
- */
 @Composable
 fun ArtistDetailScreen(
     artist: ArtistProfile,
+    isFavorited: Boolean,
+    onToggleFavorite: () -> Unit,
     onBack: () -> Unit,
     onPlayTopSongs: () -> Unit,
     onShuffleTopSongs: () -> Unit,
     onPlaySong: (Song) -> Unit,
     onOpenAlbum: (Album) -> Unit,
+    onTrackMoreClick: ((Song) -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val backdrop = rememberLayerBackdrop()
-    var isFavorited by remember(artist.id) { mutableStateOf(false) }
 
     Box(modifier = modifier.fillMaxSize()) {
         LazyColumn(
@@ -84,7 +75,6 @@ fun ArtistDetailScreen(
             contentPadding = PaddingValues(bottom = 190.dp),
             verticalArrangement = Arrangement.spacedBy(24.dp),
         ) {
-            // Full-bleed hero banner blending seamlessly into background
             item {
                 Box(
                     modifier = Modifier
@@ -156,7 +146,6 @@ fun ArtistDetailScreen(
                             )
                         }
 
-                        // iOS 26/27 Shuffle Play glass pill directly beneath artist name
                         LiquidGlassCapsuleButton(
                             backdrop = backdrop,
                             label = "Shuffle",
@@ -169,7 +158,6 @@ fun ArtistDetailScreen(
                 }
             }
 
-            // Latest Release Showcase
             artist.latestRelease?.let { latest ->
                 item {
                     Column(
@@ -222,7 +210,6 @@ fun ArtistDetailScreen(
                 }
             }
 
-            // Top Songs
             if (artist.topSongs.isNotEmpty()) {
                 item {
                     Column(modifier = Modifier.padding(horizontal = 20.dp)) {
@@ -232,6 +219,7 @@ fun ArtistDetailScreen(
                             SongListRow(
                                 song = song,
                                 onClick = { onPlaySong(song) },
+                                onMoreClick = onTrackMoreClick?.let { cb -> { cb(song) } },
                             )
                             if (index < 4 && index < artist.topSongs.lastIndex) {
                                 HorizontalDivider(
@@ -244,7 +232,6 @@ fun ArtistDetailScreen(
                 }
             }
 
-            // Albums Carousel
             if (artist.albums.isNotEmpty()) {
                 item {
                     SectionHeader(
@@ -268,7 +255,24 @@ fun ArtistDetailScreen(
                 }
             }
 
-            // About Artist
+            // iOS 26.4 / 26.7 On Tour & Upcoming Concerts
+            if (artist.concerts.isNotEmpty()) {
+                item {
+                    SectionHeader(
+                        title = "On Tour · Concerts",
+                        modifier = Modifier.padding(horizontal = 20.dp),
+                    )
+                    LazyRow(
+                        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        items(artist.concerts, key = { it.id }) { concert ->
+                            ConcertCard(concert = concert, onClick = onPlayTopSongs)
+                        }
+                    }
+                }
+            }
+
             item {
                 Column(
                     modifier = Modifier.padding(horizontal = 20.dp),
@@ -291,7 +295,6 @@ fun ArtistDetailScreen(
             }
         }
 
-        // Floating iOS 26 Liquid Glass Top Bar
         Row(
             modifier = Modifier
                 .align(Alignment.TopCenter)
@@ -320,7 +323,7 @@ fun ArtistDetailScreen(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     IconButton(
-                        onClick = { isFavorited = !isFavorited },
+                        onClick = onToggleFavorite,
                         modifier = Modifier.size(40.dp),
                     ) {
                         Icon(

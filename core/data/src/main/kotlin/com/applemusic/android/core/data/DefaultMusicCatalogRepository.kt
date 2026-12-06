@@ -2,7 +2,9 @@ package com.applemusic.android.core.data
 
 import com.applemusic.android.core.model.Album
 import com.applemusic.android.core.model.ArtistProfile
+import com.applemusic.android.core.model.ConcertEvent
 import com.applemusic.android.core.model.Playlist
+import com.applemusic.android.core.model.PlaylistDraft
 import com.applemusic.android.core.model.RadioStation
 import com.applemusic.android.core.model.Song
 import com.applemusic.android.core.network.AppleMusicApiClient
@@ -23,6 +25,7 @@ class DefaultMusicCatalogRepository @Inject constructor(
             topPicks = playlists.ifEmpty { SampleCatalog.topPicks },
             recentlyPlayed = albums.ifEmpty { SampleCatalog.albums },
             madeForYou = playlists.reversed().ifEmpty { SampleCatalog.madeForYou },
+            nearbyConcerts = SampleCatalog.concerts,
         )
     }
 
@@ -58,6 +61,18 @@ class DefaultMusicCatalogRepository @Inject constructor(
     }
 
     override suspend fun loadLibraryAlbums(): List<Album> = SampleCatalog.albums
+
+    override suspend fun loadLibraryArtists(): List<ArtistProfile> =
+        SampleCatalog.albums.map { album ->
+            ArtistProfile(
+                id = "artist-${album.artistName.lowercase().replace(" ", "-")}",
+                name = album.artistName,
+                genre = "Electronic · Spatial Audio",
+                bio = "${album.artistName} crafts atmospheric Dolby Atmos records.",
+                artwork = album.artwork,
+                latestRelease = album,
+            )
+        }
 
     override suspend fun loadCollectionTracks(
         collectionId: String,
@@ -103,6 +118,19 @@ class DefaultMusicCatalogRepository @Inject constructor(
                 )
             }
         }
+        val artistConcerts = SampleCatalog.concerts.filter {
+            it.artistName.equals(normalized, ignoreCase = true)
+        }.ifEmpty {
+            listOf(
+                ConcertEvent(
+                    id = "c-${normalized.hashCode()}",
+                    artistName = normalized,
+                    venue = "Indiranagar Acoustic Dome",
+                    city = "Bengaluru",
+                    dateLabel = "SAT · DEC 19",
+                ),
+            )
+        }
 
         return ArtistProfile(
             id = "artist-${normalized.lowercase().replace(" ", "-")}",
@@ -113,6 +141,31 @@ class DefaultMusicCatalogRepository @Inject constructor(
             latestRelease = albums.firstOrNull(),
             topSongs = topSongs,
             albums = albums,
+            concerts = artistConcerts,
+        )
+    }
+
+    override suspend fun generatePlaylistFromPrompt(prompt: String): PlaylistDraft {
+        val cleaned = prompt.trim().ifEmpty { "Late Night Spatial Drive" }
+        val title = cleaned
+            .split(" ")
+            .filter { it.isNotBlank() }
+            .take(4)
+            .joinToString(" ") { word -> word.replaceFirstChar { it.uppercase() } }
+        val catalogMatches = search(cleaned).songs
+        val tracks = (catalogMatches + SampleCatalog.songs.shuffled())
+            .distinctBy { it.title }
+            .take(6)
+            .mapIndexed { idx, song ->
+                song.copy(id = "pg-${cleaned.hashCode()}-$idx")
+            }
+
+        return PlaylistDraft(
+            id = "pl.playground-${cleaned.hashCode()}",
+            title = title,
+            description = "Curated by Playlist Playground for \"$cleaned\".",
+            prompt = cleaned,
+            tracks = tracks,
         )
     }
 
@@ -191,5 +244,11 @@ private object SampleCatalog {
         RadioStation("r3", "Apple Music Country", "Where it sounds like home.", isLive = true),
         RadioStation("r4", "Apple Music Chill", "A sanctuary of calm and acoustic grooves.", isLive = true),
         RadioStation("r5", "Apple Music Club", "Non-stop DJ mixes and dancefloor energy.", isLive = true),
+    )
+
+    val concerts = listOf(
+        ConcertEvent("c1", "Luna & The Waves", "Jayamahal Palace Arena", "Bengaluru", "FRI · DEC 18"),
+        ConcertEvent("c2", "Kairo Vance", "Manpho Convention Center", "Bengaluru", "SUN · DEC 27"),
+        ConcertEvent("c3", "Sora Takahashi", "Nita Mukesh Ambani Cultural Centre", "Mumbai", "SAT · JAN 09"),
     )
 }

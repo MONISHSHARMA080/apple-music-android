@@ -64,14 +64,17 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.applemusic.android.core.designsystem.components.ArtworkImage
+import com.applemusic.android.core.designsystem.components.AudioOutputSheet
 import com.applemusic.android.core.designsystem.components.SongListRow
 import com.applemusic.android.core.designsystem.components.artworkBrushFor
 import com.applemusic.android.core.designsystem.liquid.AudioQualityBadge
 import com.applemusic.android.core.designsystem.liquid.LiquidGlassCircleButton
 import com.applemusic.android.core.designsystem.liquid.LiquidGlassSlider
 import com.applemusic.android.core.designsystem.liquid.LiquidGlassSurface
+import com.applemusic.android.core.designsystem.theme.LocalReduceMotion
 import com.applemusic.android.core.model.PlaybackStatus
 import com.applemusic.android.core.model.RepeatMode
+import com.applemusic.android.core.model.Song
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 
@@ -79,19 +82,24 @@ import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 fun NowPlayingSheet(
     onDismiss: () -> Unit,
     onOpenArtist: (String) -> Unit = {},
+    onOpenSongActions: (Song) -> Unit = {},
     viewModel: NowPlayingViewModel = hiltViewModel(),
 ) {
     val snapshot by viewModel.playbackSnapshot.collectAsStateWithLifecycle()
     val overlayMode by viewModel.overlayMode.collectAsStateWithLifecycle()
     val upNext by viewModel.upNext.collectAsStateWithLifecycle()
+    val favoriteIds by viewModel.favoriteIds.collectAsStateWithLifecycle()
+    val reduceMotion = LocalReduceMotion.current
+
     var showTranslation by remember { mutableStateOf(false) }
-    var isFavorited by remember(snapshot.currentSong?.id) { mutableStateOf(false) }
+    var showAudioOutput by remember { mutableStateOf(false) }
     var dragDownAccumulated by remember { mutableFloatStateOf(0f) }
 
     val song = snapshot.currentSong
+    val isFavorited = song != null && song.id in favoriteIds
     val isPlaying = snapshot.status == PlaybackStatus.Playing
     val artworkScale by animateFloatAsState(
-        targetValue = if (isPlaying) 1f else 0.88f,
+        targetValue = if (isPlaying || reduceMotion) 1f else 0.88f,
         animationSpec = spring(dampingRatio = 0.72f, stiffness = 320f),
         label = "artworkScale",
     )
@@ -115,7 +123,6 @@ fun NowPlayingSheet(
                 )
             },
     ) {
-        // Dynamic artwork-derived ambient background captured for Liquid Glass refraction
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -136,7 +143,6 @@ fun NowPlayingSheet(
                 .padding(horizontal = 24.dp, vertical = 10.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            // Authentic iOS 26 centered grabber pill (tap or swipe down to collapse)
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -153,7 +159,6 @@ fun NowPlayingSheet(
                 )
             }
 
-            // Compact top track header when Lyrics or Up Next is active (matches iOS 26)
             if (overlayMode != NowPlayingOverlayMode.Artwork) {
                 Row(
                     modifier = Modifier
@@ -201,7 +206,7 @@ fun NowPlayingSheet(
                         icon = if (isFavorited) Icons.Rounded.Star else Icons.Rounded.StarOutline,
                         contentDescription = "Favorite",
                         tint = if (isFavorited) MaterialTheme.colorScheme.primary else Color.White,
-                        onClick = { isFavorited = !isFavorited },
+                        onClick = { song?.let { viewModel.toggleFavorite(it.id) } },
                         size = 36.dp,
                         iconSize = 18.dp,
                     )
@@ -210,14 +215,13 @@ fun NowPlayingSheet(
                         icon = Icons.Rounded.MoreHoriz,
                         contentDescription = "More",
                         tint = Color.White,
-                        onClick = {},
+                        onClick = { song?.let(onOpenSongActions) },
                         size = 36.dp,
                         iconSize = 18.dp,
                     )
                 }
             }
 
-            // Main Stage: Full Artwork / Time-Synced Lyrics / Up Next
             Box(
                 modifier = Modifier
                     .weight(1f)
@@ -361,6 +365,7 @@ fun NowPlayingSheet(
                                 SongListRow(
                                     song = queuedSong,
                                     onClick = { viewModel.playFromQueue(queuedSong) },
+                                    onMoreClick = { onOpenSongActions(queuedSong) },
                                 )
                             }
                         }
@@ -370,7 +375,6 @@ fun NowPlayingSheet(
 
             Spacer(modifier = Modifier.height(14.dp))
 
-            // Track Metadata + Liquid Glass Star / More buttons (shown in Artwork mode)
             if (overlayMode == NowPlayingOverlayMode.Artwork) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -405,7 +409,7 @@ fun NowPlayingSheet(
                         icon = if (isFavorited) Icons.Rounded.Star else Icons.Rounded.StarOutline,
                         contentDescription = "Favorite Song",
                         tint = if (isFavorited) MaterialTheme.colorScheme.primary else Color.White,
-                        onClick = { isFavorited = !isFavorited },
+                        onClick = { song?.let { viewModel.toggleFavorite(it.id) } },
                         size = 36.dp,
                         iconSize = 18.dp,
                     )
@@ -414,7 +418,7 @@ fun NowPlayingSheet(
                         icon = Icons.Rounded.MoreHoriz,
                         contentDescription = "More Options",
                         tint = Color.White,
-                        onClick = {},
+                        onClick = { song?.let(onOpenSongActions) },
                         size = 36.dp,
                         iconSize = 18.dp,
                     )
@@ -423,7 +427,6 @@ fun NowPlayingSheet(
                 Spacer(modifier = Modifier.height(10.dp))
             }
 
-            // Sleek iOS 26 Capsule Scrubber (replaces Material 3 vertical-bar Slider)
             LiquidGlassSlider(
                 value = progress,
                 onValueChange = { fraction -> viewModel.seekTo((fraction * duration).toLong()) },
@@ -449,7 +452,6 @@ fun NowPlayingSheet(
 
             Spacer(modifier = Modifier.height(10.dp))
 
-            // Primary Transport Controls
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceEvenly,
@@ -483,7 +485,6 @@ fun NowPlayingSheet(
 
             Spacer(modifier = Modifier.height(4.dp))
 
-            // Sleek iOS 26 Capsule Volume Slider
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -510,7 +511,6 @@ fun NowPlayingSheet(
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            // Floating Liquid Glass Bottom Pill: Lyrics, AutoMix, AirPlay/Output, Up Next
             LiquidGlassSurface(
                 backdrop = backdrop,
                 shape = CircleShape,
@@ -543,11 +543,11 @@ fun NowPlayingSheet(
                             },
                         )
                     }
-                    IconButton(onClick = {}) {
+                    IconButton(onClick = { showAudioOutput = true }) {
                         Icon(
                             imageVector = Icons.Rounded.Airplay,
                             contentDescription = "Audio Output",
-                            tint = Color.White.copy(alpha = 0.82f),
+                            tint = Color.White.copy(alpha = 0.86f),
                         )
                     }
                     IconButton(onClick = { viewModel.toggleMode(NowPlayingOverlayMode.UpNext) }) {
@@ -564,6 +564,15 @@ fun NowPlayingSheet(
                 }
             }
         }
+    }
+
+    if (showAudioOutput) {
+        AudioOutputSheet(
+            activeQuality = snapshot.activeAudioQuality,
+            isAutoMixEnabled = snapshot.isAutoMixEnabled,
+            onToggleAutoMix = viewModel::toggleAutoMix,
+            onDismiss = { showAudioOutput = false },
+        )
     }
 }
 

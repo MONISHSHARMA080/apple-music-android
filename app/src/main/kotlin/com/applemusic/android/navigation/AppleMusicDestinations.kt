@@ -35,6 +35,9 @@ data class ArtistDetailRoute(
     val artistName: String,
 ) : AppleMusicDestination
 
+@Serializable
+data object ArtistsDirectoryRoute : AppleMusicDestination
+
 data class TopLevelDestination(
     val route: AppleMusicTab,
     val label: String,
