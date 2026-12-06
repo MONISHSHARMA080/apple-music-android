@@ -19,7 +19,10 @@ android {
         minSdk = 28
         targetSdk = 37
         versionCode = 1
-        versionName = "0.1.0-alpha"
+        versionName = System.getenv("APP_VERSION_NAME")
+            ?.removePrefix("v")
+            ?.takeIf { it.isNotBlank() }
+            ?: "0.1.0-alpha"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -39,11 +42,20 @@ android {
     signingConfigs {
         create("release") {
             val keystoreFile = System.getenv("KEYSTORE_FILE")
-            if (!keystoreFile.isNullOrBlank() && file(keystoreFile).exists()) {
+            val keystorePassword = System.getenv("KEYSTORE_PASSWORD")
+            val releaseKeyAlias = System.getenv("KEY_ALIAS")
+            val releaseKeyPassword = System.getenv("KEY_PASSWORD")
+            if (
+                !keystoreFile.isNullOrBlank() &&
+                file(keystoreFile).exists() &&
+                !keystorePassword.isNullOrBlank() &&
+                !releaseKeyAlias.isNullOrBlank() &&
+                !releaseKeyPassword.isNullOrBlank()
+            ) {
                 storeFile = file(keystoreFile)
-                storePassword = System.getenv("KEYSTORE_PASSWORD")
-                keyAlias = System.getenv("KEY_ALIAS")
-                keyPassword = System.getenv("KEY_PASSWORD")
+                storePassword = keystorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
             }
         }
     }
@@ -57,8 +69,10 @@ android {
                 "proguard-rules.pro",
             )
             val releaseConfig = signingConfigs.getByName("release")
-            if (releaseConfig.storeFile != null) {
-                signingConfig = releaseConfig
+            signingConfig = if (releaseConfig.storeFile != null) {
+                releaseConfig
+            } else {
+                signingConfigs.getByName("debug")
             }
         }
     }

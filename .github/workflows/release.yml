@@ -51,6 +51,13 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
+      - name: Accept Android SDK Licenses
+        run: |
+          SDKMANAGER="$(command -v sdkmanager || echo "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager")"
+          if [ -x "$SDKMANAGER" ]; then
+            yes | "$SDKMANAGER" --licenses > /dev/null 2>&1 || true
+          fi
+
       - name: Resolve release metadata
         id: meta
         run: |
@@ -67,7 +74,7 @@ jobs:
               PRERELEASE="false"
             fi
           fi
-          CAPITALIZED_FLAVOR="$(tr '[:lower:]' '[:upper:]' <<< ${FLAVOR:0:1})${FLAVOR:1}"
+          CAPITALIZED_FLAVOR="$(tr '[:lower:]' '[:upper:]' <<< "${FLAVOR:0:1}")${FLAVOR:1}"
           echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
           echo "flavor=${FLAVOR}" >> "$GITHUB_OUTPUT"
           echo "capitalized_flavor=${CAPITALIZED_FLAVOR}" >> "$GITHUB_OUTPUT"
@@ -78,33 +85,46 @@ jobs:
         run: |
           echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 --decode > app/release.keystore
 
-      - name: Build Release APK
+      - name: Build Release APK (R8)
         env:
+          APP_VERSION_NAME: ${{ steps.meta.outputs.tag }}
           KEYSTORE_FILE: release.keystore
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
+          if [ ! -f app/release.keystore ]; then
+            echo "::notice::KEYSTORE_BASE64 secret not configured; signing release APK with debug keystore so it remains installable."
+          fi
           chmod +x gradlew
           ./gradlew ":app:assemble${{ steps.meta.outputs.capitalized_flavor }}Release" --stacktrace
 
       - name: Locate Release APK
         id: apk
         run: |
-          APK_PATH=$(find app/build/outputs/apk -name "*.apk" | head -n 1)
+          APK_DIR="app/build/outputs/apk/${{ steps.meta.outputs.flavor }}/release"
+          APK_PATH=$(find "$APK_DIR" -maxdepth 1 -name "*.apk" | head -n 1)
           if [ -z "$APK_PATH" ]; then
-            echo "No APK found!" >&2
+            echo "No release APK found in ${APK_DIR}!" >&2
+            exit 1
+          fi
+          if [[ "$APK_PATH" == *unsigned* ]]; then
+            echo "Refusing to release an unsigned APK: ${APK_PATH}" >&2
             exit 1
           fi
           OUT_NAME="apple-music-android-${{ steps.meta.outputs.tag }}-${{ steps.meta.outputs.flavor }}.apk"
           cp "$APK_PATH" "$OUT_NAME"
+          sha256sum "$OUT_NAME" > "${OUT_NAME}.sha256"
           echo "apk_file=${OUT_NAME}" >> "$GITHUB_OUTPUT"
+          echo "checksum_file=${OUT_NAME}.sha256" >> "$GITHUB_OUTPUT"
 
-      - name: Upload APK Artifact
+      - name: Upload Release Artifacts
         uses: actions/upload-artifact@v4
         with:
           name: ${{ steps.apk.outputs.apk_file }}
-          path: ${{ steps.apk.outputs.apk_file }}
+          path: |
+            ${{ steps.apk.outputs.apk_file }}
+            ${{ steps.apk.outputs.checksum_file }}
           retention-days: 30
 
       - name: Create GitHub Release
@@ -116,3 +136,4 @@ jobs:
           generate_release_notes: true
           files: |
             ${{ steps.apk.outputs.apk_file }}
+            ${{ steps.apk.outputs.checksum_file }}
