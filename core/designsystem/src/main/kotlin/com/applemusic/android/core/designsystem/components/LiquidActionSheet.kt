@@ -22,6 +22,7 @@ import androidx.compose.material.icons.rounded.Speaker
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.StarOutline
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -40,11 +41,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.applemusic.android.core.designsystem.liquid.AudioQualityBadge
 import com.applemusic.android.core.model.AudioQuality
+import com.applemusic.android.core.model.AutoMixEffectStyle
 import com.applemusic.android.core.model.Song
 
-/**
- * Reusable Apple Music iOS 26 Song Action Sheet ("..." context menu).
- */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SongActionSheet(
@@ -149,14 +148,19 @@ fun SongActionSheet(
 }
 
 /**
- * Audio Output & AutoMix sheet launched from Now Playing's AirPlay/Output button.
+ * iOS 27 Audio Output & Enhanced AutoMix sheet:
+ * Shows active quality, output device, AutoMix effect palette (Dynamic, Loop & Reverb, Delay Blend),
+ * and clearly indicates when AutoMix is paused for Album playback per iOS 27.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AudioOutputSheet(
     activeQuality: AudioQuality,
     isAutoMixEnabled: Boolean,
+    isAlbumPlayback: Boolean = false,
+    autoMixEffectStyle: AutoMixEffectStyle = AutoMixEffectStyle.Dynamic,
     onToggleAutoMix: () -> Unit,
+    onSelectAutoMixStyle: (AutoMixEffectStyle) -> Unit = {},
     onDismiss: () -> Unit,
 ) {
     ModalBottomSheet(onDismissRequest = onDismiss) {
@@ -210,16 +214,21 @@ fun AudioOutputSheet(
                         tint = MaterialTheme.colorScheme.primary,
                     )
                     Column {
-                        Text(text = "AutoMix", style = MaterialTheme.typography.titleSmall)
+                        Text(text = "Enhanced AutoMix", style = MaterialTheme.typography.titleSmall)
                         Text(
-                            text = "Beatmatched DJ transitions between songs",
+                            text = if (isAlbumPlayback) {
+                                "Paused during Album playback so releases play as intended"
+                            } else {
+                                "iOS 27 looping, reverb & delay beatmatched transitions"
+                            },
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                 }
                 Switch(
-                    checked = isAutoMixEnabled,
+                    checked = isAutoMixEnabled && !isAlbumPlayback,
+                    enabled = !isAlbumPlayback,
                     onCheckedChange = { onToggleAutoMix() },
                     colors = SwitchDefaults.colors(
                         checkedThumbColor = Color.White,
@@ -227,6 +236,22 @@ fun AudioOutputSheet(
                     ),
                 )
             }
+
+            if (isAutoMixEnabled && !isAlbumPlayback) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    AutoMixEffectStyle.entries.forEach { style ->
+                        FilterChip(
+                            selected = autoMixEffectStyle == style,
+                            onClick = { onSelectAutoMixStyle(style) },
+                            label = { Text(style.label) },
+                        )
+                    }
+                }
+            }
+
             Spacer(modifier = Modifier.height(10.dp))
         }
     }

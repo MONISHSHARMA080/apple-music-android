@@ -62,9 +62,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.applemusic.android.core.designsystem.components.ArtworkImage
-import com.applemusic.android.core.designsystem.theme.LocalLiquidGlassAppearance
+import com.applemusic.android.core.designsystem.theme.LocalLiquidGlassConfig
 import com.applemusic.android.core.model.AudioQuality
-import com.applemusic.android.core.model.LiquidGlassAppearance
 import com.applemusic.android.core.model.PlaybackSnapshot
 import com.applemusic.android.core.model.PlaybackStatus
 import com.kyant.backdrop.Backdrop
@@ -80,10 +79,10 @@ data class LiquidTabItem<T>(
 )
 
 /**
- * Floating iOS 26 Liquid Glass container for navigation & transport chrome.
- * - Uses directional specular rim gradient (luminous top-left / bottom-right edge) instead of a flat border.
- * - Explicitly provides LocalContentColor so text & icons inside floating glass NEVER render dark-on-dark.
- * - Respects LocalLiquidGlassAppearance (Clear vs Tinted).
+ * Floating iOS 27 Liquid Glass container for navigation & transport chrome.
+ * - Continuously interpolates blur, surface tint, and chromatic refraction from LocalLiquidGlassConfig.tintLevel (0f..1f).
+ * - Honors separate iOS 27 accessibility overrides: reduceTransparency & increaseContrast.
+ * - Uses iOS 27 uniform refraction + darker outer edge definition + directional specular rim.
  */
 @Composable
 fun LiquidGlassSurface(
@@ -91,7 +90,7 @@ fun LiquidGlassSurface(
     modifier: Modifier = Modifier,
     shape: Shape = RoundedCornerShape(28.dp),
     refractionHeight: Dp = 14.dp,
-    refractionAmount: Dp = 26.dp,
+    refractionAmount: Dp = 24.dp,
     blurRadius: Dp = 12.dp,
     chromaticAberration: Boolean = true,
     tintOverride: Color? = null,
@@ -99,26 +98,32 @@ fun LiquidGlassSurface(
     content: @Composable BoxScope.() -> Unit,
 ) {
     val isDark = isSystemInDarkTheme()
-    val appearance = LocalLiquidGlassAppearance.current
-    val isTinted = appearance == LiquidGlassAppearance.Tinted
+    val config = LocalLiquidGlassConfig.current
+    val t = config.tintLevel.coerceIn(0f, 1f)
 
-    val surfaceTint = tintOverride ?: when {
-        isDark && isTinted -> Color(0xA61A1A1E)
-        isDark -> Color(0x6616161A)
-        isTinted -> Color(0xC4F2F2F7)
-        else -> Color(0x88FFFFFF)
+    // Continuous iOS 27 transparency interpolation (0.0 Ultra Clear -> 0.5 Default -> 1.0 Fully Tinted)
+    val baseAlpha = if (isDark) (0.24f + 0.54f * t) else (0.42f + 0.44f * t)
+    val surfaceTint = tintOverride ?: if (isDark) {
+        Color(0xFF16161A).copy(alpha = baseAlpha)
+    } else {
+        Color(0xFFF5F5FA).copy(alpha = baseAlpha)
     }
-    val specularRim = Brush.linearGradient(
-        colors = if (isDark) {
-            listOf(Color(0x66FFFFFF), Color(0x18FFFFFF), Color(0x45FFFFFF))
-        } else {
-            listOf(Color(0xCCFFFFFF), Color(0x40FFFFFF), Color(0x99FFFFFF))
-        },
-    )
-    val effectiveBlur = if (isTinted) blurRadius + 6.dp else blurRadius
 
-    val glassModifier = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+    val rimAlpha = if (config.increaseContrast) 0.85f else if (isDark) 0.42f else 0.78f
+    val specularRim = Brush.linearGradient(
+        colors = listOf(
+            Color.White.copy(alpha = rimAlpha),
+            Color.White.copy(alpha = rimAlpha * 0.25f),
+            Color.White.copy(alpha = rimAlpha * 0.65f),
+        ),
+    )
+    val outerEdgeColor = Color.Black.copy(alpha = if (config.increaseContrast) 0.55f else 0.22f)
+    val effectiveBlur = blurRadius + (10f * t).dp
+    val useRealShader = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !config.reduceTransparency
+
+    val glassModifier = if (useRealShader) {
         modifier
+            .border(width = 0.5.dp, color = outerEdgeColor, shape = shape)
             .drawBackdrop(
                 backdrop = backdrop,
                 shape = { shape },
@@ -128,20 +133,28 @@ fun LiquidGlassSurface(
                     lens(
                         refractionHeight = refractionHeight.toPx(),
                         refractionAmount = refractionAmount.toPx(),
-                        chromaticAberration = chromaticAberration && !isTinted,
+                        chromaticAberration = chromaticAberration && t < 0.65f,
                     )
                 },
                 onDrawSurface = {
                     drawRect(surfaceTint)
                 },
             )
-            .border(width = 0.85.dp, brush = specularRim, shape = shape)
+            .border(
+                width = if (config.increaseContrast) 1.25.dp else 0.85.dp,
+                brush = specularRim,
+                shape = shape,
+            )
     } else {
-        val fallbackSurface = if (isDark) Color(0xEB1C1C1E) else Color(0xF0F2F2F7)
+        val fallbackSurface = tintOverride ?: if (isDark) Color(0xF21C1C1E) else Color(0xF5F2F2F7)
         modifier
             .clip(shape)
             .background(fallbackSurface)
-            .border(width = 0.85.dp, brush = specularRim, shape = shape)
+            .border(
+                width = if (config.increaseContrast) 1.25.dp else 0.85.dp,
+                brush = specularRim,
+                shape = shape,
+            )
     }
 
     Box(modifier = glassModifier) {
@@ -231,10 +244,6 @@ fun LiquidGlassCapsuleButton(
     }
 }
 
-/**
- * Authentic Apple Music iOS 26 capsule scrubber / volume slider.
- * Replaces Material 3's vertical-bar slider with a sleek rounded pill bar that expands while scrubbing.
- */
 @Composable
 fun LiquidGlassSlider(
     value: Float,
