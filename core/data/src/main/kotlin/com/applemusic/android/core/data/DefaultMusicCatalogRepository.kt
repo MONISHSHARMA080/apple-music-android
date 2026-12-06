@@ -1,0 +1,128 @@
+package com.applemusic.android.core.data
+
+import com.applemusic.android.core.model.Album
+import com.applemusic.android.core.model.Playlist
+import com.applemusic.android.core.model.RadioStation
+import com.applemusic.android.core.model.Song
+import com.applemusic.android.core.network.AppleMusicApiClient
+import javax.inject.Inject
+import javax.inject.Singleton
+
+@Singleton
+class DefaultMusicCatalogRepository @Inject constructor(
+    private val apiClient: AppleMusicApiClient,
+) : MusicCatalogRepository {
+
+    override suspend fun loadHomeFeed(): HomeFeed {
+        val charts = runCatching { apiClient.getCharts(limit = 12) }.getOrNull()
+        val playlists = charts?.results?.playlists?.firstOrNull()?.data?.mapNotNull { it.toDomain() }.orEmpty()
+        val albums = charts?.results?.albums?.firstOrNull()?.data?.mapNotNull { it.toDomain() }.orEmpty()
+
+        return HomeFeed(
+            topPicks = playlists.ifEmpty { SampleCatalog.topPicks },
+            recentlyPlayed = albums.ifEmpty { SampleCatalog.albums },
+            madeForYou = playlists.reversed().ifEmpty { SampleCatalog.madeForYou },
+        )
+    }
+
+    override suspend fun loadNewTabFeed(): NewTabFeed {
+        val charts = runCatching { apiClient.getCharts(limit = 20) }.getOrNull()
+        val songs = charts?.results?.songs?.firstOrNull()?.data?.mapNotNull { it.toDomain() }.orEmpty()
+        val albums = charts?.results?.albums?.firstOrNull()?.data?.mapNotNull { it.toDomain() }.orEmpty()
+        val playlists = charts?.results?.playlists?.firstOrNull()?.data?.mapNotNull { it.toDomain() }.orEmpty()
+
+        return NewTabFeed(
+            featuredAlbums = albums.ifEmpty { SampleCatalog.albums },
+            topSongs = songs.ifEmpty { SampleCatalog.songs },
+            curatedPlaylists = playlists.ifEmpty { SampleCatalog.topPicks },
+        )
+    }
+
+    override suspend fun loadRadioStations(): List<RadioStation> {
+        val live = runCatching { apiClient.getLiveRadioStations() }
+            .getOrNull()
+            ?.data
+            ?.mapNotNull { it.toDomain() }
+            .orEmpty()
+        return live.ifEmpty { SampleCatalog.radioStations }
+    }
+
+    override suspend fun loadLibraryPlaylists(): List<Playlist> {
+        val remote = runCatching { apiClient.getLibraryPlaylists() }
+            .getOrNull()
+            ?.data
+            ?.mapNotNull { it.toDomain() }
+            .orEmpty()
+        return remote.ifEmpty { SampleCatalog.madeForYou }
+    }
+
+    override suspend fun loadLibraryAlbums(): List<Album> = SampleCatalog.albums
+
+    override suspend fun search(query: String): SearchResults {
+        val trimmed = query.trim()
+        if (trimmed.isEmpty()) return SearchResults(emptyList(), emptyList(), emptyList())
+
+        val remote = runCatching { apiClient.searchCatalog(term = trimmed) }.getOrNull()
+        if (remote != null) {
+            return SearchResults(
+                songs = remote.results.songs?.data?.mapNotNull { it.toDomain() }.orEmpty(),
+                albums = remote.results.albums?.data?.mapNotNull { it.toDomain() }.orEmpty(),
+                playlists = remote.results.playlists?.data?.mapNotNull { it.toDomain() }.orEmpty(),
+            )
+        }
+
+        return SearchResults(
+            songs = SampleCatalog.songs.filter {
+                it.title.contains(trimmed, ignoreCase = true) ||
+                    it.artistName.contains(trimmed, ignoreCase = true)
+            },
+            albums = SampleCatalog.albums.filter {
+                it.title.contains(trimmed, ignoreCase = true) ||
+                    it.artistName.contains(trimmed, ignoreCase = true)
+            },
+            playlists = SampleCatalog.topPicks.filter {
+                it.name.contains(trimmed, ignoreCase = true)
+            },
+        )
+    }
+}
+
+private object SampleCatalog {
+    val songs = listOf(
+        Song("s1", "Midnight Resonance", "Luna & The Waves", "Glass Horizon", 218_000L, supportsLossless = true, supportsDolbyAtmos = true),
+        Song("s2", "Velvet Skyline", "Kairo Vance", "Afterglow", 194_000L, supportsLossless = true, supportsDolbyAtmos = true),
+        Song("s3", "Neon Rain (Spatial Mix)", "Sora Takahashi", "Tokyo Nocturne", 242_000L, supportsLossless = true, supportsDolbyAtmos = true),
+        Song("s4", "Golden Hour Echo", "Maya Lin", "Sunlit Sessions", 187_000L, supportsLossless = true),
+        Song("s5", "Chromatic Drift", "Nils Lindholm", "Prism", 265_000L, isExplicit = true, supportsLossless = true),
+        Song("s6", "Starlight Frequency", "Aria Sol", "Orbit", 209_000L, supportsLossless = true, supportsDolbyAtmos = true),
+    )
+
+    val albums = listOf(
+        Album("a1", "Glass Horizon", "Luna & The Waves", 2026, trackCount = 12),
+        Album("a2", "Afterglow", "Kairo Vance", 2026, trackCount = 10),
+        Album("a3", "Tokyo Nocturne", "Sora Takahashi", 2025, trackCount = 14),
+        Album("a4", "Sunlit Sessions", "Maya Lin", 2026, trackCount = 9),
+    )
+
+    val topPicks = listOf(
+        Playlist("p1", "New Music Daily", "Apple Music", "The songs you need to hear right now."),
+        Playlist("p2", "Spatial Audio Essentials", "Apple Music", "Mixed in Dolby Atmos for 360-degree sound."),
+        Playlist("p3", "A-List Pop", "Apple Music", "Today's biggest hits and future classics."),
+        Playlist("p4", "Pure Focus", "Apple Music", "Ambient electronics for deep work."),
+    )
+
+    val madeForYou = listOf(
+        Playlist("m1", "Favorites Mix", "Made for You", "Updated every Tuesday with tracks you love."),
+        Playlist("m2", "New Music Mix", "Made for You", "Fresh releases picked just for your taste."),
+        Playlist("m3", "Chill Mix", "Made for You", "Laid-back tracks tailored to your library."),
+        Playlist("m4", "Heavy Rotation", "Made for You", "Your most-played tracks from recent weeks."),
+    )
+
+    val radioStations = listOf(
+        RadioStation("r1", "Apple Music 1", "The new music that matters. Live worldwide.", isLive = true),
+        RadioStation("r2", "Apple Music Hits", "Songs you know and love from the '80s to today.", isLive = true),
+        RadioStation("r3", "Apple Music Country", "Where it sounds like home.", isLive = true),
+        RadioStation("r4", "Apple Music Chill", "A sanctuary of calm and acoustic grooves.", isLive = true),
+        RadioStation("r5", "Apple Music Club", "Non-stop DJ mixes and dancefloor energy.", isLive = true),
+    )
+}
