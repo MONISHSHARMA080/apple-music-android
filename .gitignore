@@ -1,0 +1,25 @@
+# Android / Gradle
+*.iml
+.gradle/
+/local.properties
+/.idea/
+.DS_Store
+/build/
+*/build/
+*/*/build/
+captures/
+.externalNativeBuild/
+.cxx/
+*.apk
+*.aab
+*.ap_
+*.dex
+
+# Signing & Secrets
+*.keystore
+*.jks
+*.p8
+secrets.properties
+
+# Proprietary Apple MusicKit SDK binaries (place locally per libs/README.md)
+**/libs/*.aar
