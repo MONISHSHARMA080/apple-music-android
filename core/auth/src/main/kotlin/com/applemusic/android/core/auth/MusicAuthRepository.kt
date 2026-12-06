@@ -1,5 +1,6 @@
 package com.applemusic.android.core.auth
 
+import android.content.Intent
 import kotlinx.coroutines.flow.StateFlow
 
 sealed interface MusicAuthState {
@@ -14,5 +15,7 @@ sealed interface MusicAuthState {
 
 interface MusicAuthRepository {
     val authState: StateFlow<MusicAuthState>
+    fun createSignInIntent(): Intent?
+    suspend fun handleSignInResult(resultData: Intent?)
     suspend fun signOut()
 }
