@@ -3,8 +3,10 @@ package com.applemusic.android.core.data
 import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.applemusic.android.core.model.AudioQuality
 import com.applemusic.android.core.model.LiquidGlassAppearance
@@ -16,7 +18,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
 private val Context.userPrefsDataStore: DataStore<Preferences> by preferencesDataStore(
-    name = "apple_music_preferences",
+    name = "apple_music_user_prefs",
 )
 
 @Singleton
@@ -38,6 +40,26 @@ class UserPreferencesRepository @Inject constructor(
         runCatching { raw?.let(AudioQuality::valueOf) }.getOrNull() ?: AudioQuality.Lossless
     }
 
+    val soundCheckEnabled: Flow<Boolean> = context.userPrefsDataStore.data.map { prefs ->
+        prefs[KEY_SOUND_CHECK] ?: true
+    }
+
+    val animatedArtworkEnabled: Flow<Boolean> = context.userPrefsDataStore.data.map { prefs ->
+        prefs[KEY_ANIMATED_ART] ?: true
+    }
+
+    val reduceMotionEnabled: Flow<Boolean> = context.userPrefsDataStore.data.map { prefs ->
+        prefs[KEY_REDUCE_MOTION] ?: false
+    }
+
+    val pinnedIds: Flow<Set<String>> = context.userPrefsDataStore.data.map { prefs ->
+        prefs[KEY_PINNED_IDS] ?: DEFAULT_PINNED_IDS
+    }
+
+    val favoriteIds: Flow<Set<String>> = context.userPrefsDataStore.data.map { prefs ->
+        prefs[KEY_FAVORITE_IDS] ?: emptySet()
+    }
+
     suspend fun setUiThemeStyle(style: UiThemeStyle) {
         context.userPrefsDataStore.edit { it[KEY_THEME_STYLE] = style.name }
     }
@@ -50,9 +72,41 @@ class UserPreferencesRepository @Inject constructor(
         context.userPrefsDataStore.edit { it[KEY_AUDIO_QUALITY] = quality.name }
     }
 
+    suspend fun setSoundCheckEnabled(enabled: Boolean) {
+        context.userPrefsDataStore.edit { it[KEY_SOUND_CHECK] = enabled }
+    }
+
+    suspend fun setAnimatedArtworkEnabled(enabled: Boolean) {
+        context.userPrefsDataStore.edit { it[KEY_ANIMATED_ART] = enabled }
+    }
+
+    suspend fun setReduceMotionEnabled(enabled: Boolean) {
+        context.userPrefsDataStore.edit { it[KEY_REDUCE_MOTION] = enabled }
+    }
+
+    suspend fun togglePin(itemId: String) {
+        context.userPrefsDataStore.edit { prefs ->
+            val current = prefs[KEY_PINNED_IDS] ?: DEFAULT_PINNED_IDS
+            prefs[KEY_PINNED_IDS] = if (itemId in current) current - itemId else current + itemId
+        }
+    }
+
+    suspend fun toggleFavorite(itemId: String) {
+        context.userPrefsDataStore.edit { prefs ->
+            val current = prefs[KEY_FAVORITE_IDS] ?: emptySet()
+            prefs[KEY_FAVORITE_IDS] = if (itemId in current) current - itemId else current + itemId
+        }
+    }
+
     private companion object {
         val KEY_THEME_STYLE = stringPreferencesKey("ui_theme_style")
         val KEY_GLASS_APPEARANCE = stringPreferencesKey("liquid_glass_appearance")
         val KEY_AUDIO_QUALITY = stringPreferencesKey("audio_quality")
+        val KEY_SOUND_CHECK = booleanPreferencesKey("sound_check_enabled")
+        val KEY_ANIMATED_ART = booleanPreferencesKey("animated_artwork_enabled")
+        val KEY_REDUCE_MOTION = booleanPreferencesKey("reduce_motion_enabled")
+        val KEY_PINNED_IDS = stringSetPreferencesKey("pinned_library_ids")
+        val KEY_FAVORITE_IDS = stringSetPreferencesKey("favorite_item_ids")
+        val DEFAULT_PINNED_IDS = setOf("m1", "m2", "m3")
     }
 }

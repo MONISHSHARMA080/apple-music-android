@@ -72,6 +72,27 @@ class MusicKitPlaybackController @Inject constructor(
         }
     }
 
+    override fun playNext(song: Song) {
+        val provider = CatalogPlaybackQueueItemProvider.Builder()
+            .items(MediaItemType.SONG, song.id)
+            .build()
+        controller.addQueueItems(provider, MediaPlayerController.INSERTION_TYPE_AFTER_CURRENT_ITEM)
+        _snapshot.update { current ->
+            val mutable = current.queue.toMutableList()
+            val insertIndex = (current.currentIndex + 1).coerceIn(0, mutable.size)
+            mutable.add(insertIndex, song)
+            current.copy(queue = mutable)
+        }
+    }
+
+    override fun playLast(song: Song) {
+        val provider = CatalogPlaybackQueueItemProvider.Builder()
+            .items(MediaItemType.SONG, song.id)
+            .build()
+        controller.addQueueItems(provider, MediaPlayerController.INSERTION_TYPE_AT_END)
+        _snapshot.update { it.copy(queue = it.queue + song) }
+    }
+
     override fun togglePlayPause() {
         if (controller.playbackState == PlaybackState.PLAYING) {
             controller.pause()

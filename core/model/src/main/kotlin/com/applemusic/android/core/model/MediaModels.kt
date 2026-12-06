@@ -101,6 +101,25 @@ data class RadioStation(
 )
 
 @Serializable
+data class ConcertEvent(
+    val id: String,
+    val artistName: String,
+    val venue: String,
+    val city: String,
+    val dateLabel: String,
+    val artwork: Artwork? = null,
+)
+
+@Serializable
+data class PlaylistDraft(
+    val id: String,
+    val title: String,
+    val description: String,
+    val prompt: String,
+    val tracks: List<Song>,
+)
+
+@Serializable
 data class ArtistProfile(
     val id: String,
     val name: String,
@@ -110,6 +129,7 @@ data class ArtistProfile(
     val latestRelease: Album? = null,
     val topSongs: List<Song> = emptyList(),
     val albums: List<Album> = emptyList(),
+    val concerts: List<ConcertEvent> = emptyList(),
 )
 
 data class PlaybackSnapshot(

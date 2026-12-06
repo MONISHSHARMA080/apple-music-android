@@ -10,6 +10,8 @@ interface PlaybackController {
 
     fun playSong(song: Song)
     fun playQueue(songs: List<Song>, startIndex: Int = 0)
+    fun playNext(song: Song)
+    fun playLast(song: Song)
     fun togglePlayPause()
     fun skipToNext()
     fun skipToPrevious()
