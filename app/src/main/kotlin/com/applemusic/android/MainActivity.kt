@@ -51,14 +51,18 @@ class MainActivity : ComponentActivity() {
                 .collectAsStateWithLifecycle(initialValue = UiThemeStyle.LiquidGlass)
             val glassAppearance by preferencesRepository.liquidGlassAppearance
                 .collectAsStateWithLifecycle(initialValue = LiquidGlassAppearance.Clear)
+            val reduceMotion by preferencesRepository.reduceMotionEnabled
+                .collectAsStateWithLifecycle(initialValue = false)
 
             AppleMusicTheme(
                 themeStyle = themeStyle,
                 glassAppearance = glassAppearance,
+                reduceMotion = reduceMotion,
             ) {
                 AppleMusicAppShell(
                     playbackController = playbackController,
                     catalogRepository = catalogRepository,
+                    preferencesRepository = preferencesRepository,
                     onLaunchSignIn = {
                         authRepository.createSignInIntent()?.let(signInLauncher::launch)
                     },
