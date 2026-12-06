@@ -50,6 +50,7 @@ fun AppleMusicTheme(
     CompositionLocalProvider(LocalUiThemeStyle provides themeStyle) {
         MaterialTheme(
             colorScheme = colorScheme,
+            typography = AppleMusicTypography,
             content = content,
         )
     }
