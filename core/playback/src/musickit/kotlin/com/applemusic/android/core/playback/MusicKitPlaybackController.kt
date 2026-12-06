@@ -19,16 +19,26 @@ import com.applemusic.android.core.model.Song
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 
 @Singleton
 class MusicKitPlaybackController @Inject constructor(
     @ApplicationContext context: Context,
     tokenProvider: TokenProvider,
 ) : PlaybackController, MediaPlayerController.Listener {
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private var positionPollJob: Job? = null
 
     private val controller: MediaPlayerController =
         MediaPlayerControllerFactory.createLocalController(context, tokenProvider).apply {
@@ -138,6 +148,7 @@ class MusicKitPlaybackController @Inject constructor(
                 durationMs = playerController.duration.coerceAtLeast(0L),
             )
         }
+        if (mapped == PlaybackStatus.Playing) startPositionPolling() else stopPositionPolling()
     }
 
     override fun onCurrentItemChanged(
@@ -160,8 +171,46 @@ class MusicKitPlaybackController @Inject constructor(
         }
     }
 
+    override fun onPlaybackQueueChanged(
+        playerController: MediaPlayerController,
+        playbackQueueItems: MutableList<PlayerQueueItem>,
+    ) {
+        val mappedQueue = playbackQueueItems.mapNotNull { queueItem ->
+            val media = queueItem.item ?: return@mapNotNull null
+            Song(
+                id = media.subscriptionStoreId ?: media.id.orEmpty(),
+                title = media.title.orEmpty(),
+                artistName = media.artistName.orEmpty(),
+                albumName = media.albumTitle.orEmpty(),
+                durationMs = media.duration,
+            )
+        }
+        _snapshot.update { it.copy(queue = mappedQueue) }
+    }
+
     override fun onPlaybackError(playerController: MediaPlayerController, error: MediaPlayerException) {
+        stopPositionPolling()
         _snapshot.update { it.copy(status = PlaybackStatus.Error) }
+    }
+
+    private fun startPositionPolling() {
+        positionPollJob?.cancel()
+        positionPollJob = scope.launch {
+            while (isActive) {
+                delay(500L)
+                _snapshot.update {
+                    it.copy(
+                        positionMs = controller.currentPosition.coerceAtLeast(0L),
+                        durationMs = controller.duration.coerceAtLeast(it.durationMs),
+                    )
+                }
+            }
+        }
+    }
+
+    private fun stopPositionPolling() {
+        positionPollJob?.cancel()
+        positionPollJob = null
     }
 
     override fun onPlayerStateRestored(playerController: MediaPlayerController) = Unit
@@ -169,7 +218,6 @@ class MusicKitPlaybackController @Inject constructor(
     override fun onBufferingStateChanged(playerController: MediaPlayerController, buffering: Boolean) = Unit
     override fun onItemEnded(playerController: MediaPlayerController, queueItem: PlayerQueueItem, endPosition: Long) = Unit
     override fun onMetadataUpdated(playerController: MediaPlayerController, currentItem: PlayerQueueItem) = Unit
-    override fun onPlaybackQueueChanged(playerController: MediaPlayerController, playbackQueueItems: MutableList<PlayerQueueItem>) = Unit
     override fun onPlaybackQueueItemsAdded(playerController: MediaPlayerController, queueInsertionType: Int, containerType: Int, itemType: Int) = Unit
     override fun onPlaybackRepeatModeChanged(playerController: MediaPlayerController, currentRepeatMode: Int) = Unit
     override fun onPlaybackShuffleModeChanged(playerController: MediaPlayerController, currentShuffleMode: Int) = Unit

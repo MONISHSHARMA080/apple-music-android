@@ -16,9 +16,16 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
+enum class SearchScope(val label: String) {
+    AppleMusic("Apple Music"),
+    Library("Your Library"),
+}
+
 data class SearchUiState(
     val query: String = "",
+    val scope: SearchScope = SearchScope.AppleMusic,
     val isSearching: Boolean = false,
+    val recentSearches: List<String> = listOf("Spatial Audio", "Glass Horizon", "Luna"),
     val results: SearchResults = SearchResults(emptyList(), emptyList(), emptyList()),
 )
 
@@ -35,18 +42,47 @@ class SearchViewModel @Inject constructor(
 
     fun onQueryChanged(newQuery: String) {
         _uiState.update { it.copy(query = newQuery) }
+        triggerSearch(newQuery, _uiState.value.scope)
+    }
+
+    fun onScopeSelected(newScope: SearchScope) {
+        if (_uiState.value.scope == newScope) return
+        _uiState.update { it.copy(scope = newScope) }
+        triggerSearch(_uiState.value.query, newScope)
+    }
+
+    fun clearRecentSearches() {
+        _uiState.update { it.copy(recentSearches = emptyList()) }
+    }
+
+    fun playSong(song: Song) = playbackController.playSong(song)
+
+    private fun triggerSearch(query: String, scope: SearchScope) {
         searchJob?.cancel()
-        if (newQuery.isBlank()) {
-            _uiState.update { it.copy(isSearching = false, results = SearchResults(emptyList(), emptyList(), emptyList())) }
+        val trimmed = query.trim()
+        if (trimmed.isEmpty()) {
+            _uiState.update {
+                it.copy(isSearching = false, results = SearchResults(emptyList(), emptyList(), emptyList()))
+            }
             return
         }
         searchJob = viewModelScope.launch {
             _uiState.update { it.copy(isSearching = true) }
             delay(250)
-            val results = catalogRepository.search(newQuery)
-            _uiState.update { it.copy(isSearching = false, results = results) }
+            val results = when (scope) {
+                SearchScope.AppleMusic -> catalogRepository.search(trimmed)
+                SearchScope.Library -> catalogRepository.searchLibrary(trimmed)
+            }
+            _uiState.update { current ->
+                val updatedRecents = (listOf(trimmed) + current.recentSearches)
+                    .distinct()
+                    .take(6)
+                current.copy(
+                    isSearching = false,
+                    recentSearches = updatedRecents,
+                    results = results,
+                )
+            }
         }
     }
-
-    fun playSong(song: Song) = playbackController.playSong(song)
 }

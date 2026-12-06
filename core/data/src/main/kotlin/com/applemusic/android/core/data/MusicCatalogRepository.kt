@@ -35,4 +35,5 @@ interface MusicCatalogRepository {
         collectionArtist: String,
     ): List<Song>
     suspend fun search(query: String): SearchResults
+    suspend fun searchLibrary(query: String): SearchResults
 }
