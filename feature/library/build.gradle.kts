@@ -13,10 +13,7 @@ android {
         }
     }
 
-    defaultConfig {
-        minSdk = 28
-        missingDimensionStrategy("sdk", "mock")
-    }
+    defaultConfig { minSdk = 28 }
     buildFeatures { compose = true }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_21

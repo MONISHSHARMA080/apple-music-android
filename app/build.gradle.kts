@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -5,6 +7,19 @@ plugins {
     alias(libs.plugins.ksp)
     alias(libs.plugins.hilt)
 }
+
+val localProps = Properties().apply {
+    val file = rootProject.file("local.properties")
+    if (file.exists()) {
+        file.inputStream().use { load(it) }
+    }
+}
+
+val appleMusicDeveloperToken: String = (
+    localProps.getProperty("APPLE_MUSIC_DEVELOPER_TOKEN")
+        ?: System.getenv("APPLE_MUSIC_DEVELOPER_TOKEN")
+        ?: ""
+    ).replace("\"", "\\\"")
 
 android {
     namespace = "com.applemusic.android"
@@ -19,31 +34,37 @@ android {
         minSdk = 28
         targetSdk = 37
         versionCode = 1
-        versionName = "0.1.0-alpha"
+        versionName = System.getenv("APP_VERSION_NAME")
+            ?.removePrefix("v")
+            ?.takeIf { it.isNotBlank() }
+            ?: "0.1.0-alpha"
+
+        buildConfigField(
+            "String",
+            "APPLE_MUSIC_DEVELOPER_TOKEN",
+            "\"$appleMusicDeveloperToken\"",
+        )
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-    }
-
-    flavorDimensions += "sdk"
-    productFlavors {
-        create("mock") {
-            dimension = "sdk"
-            applicationIdSuffix = ".mock"
-            versionNameSuffix = "-mock"
-        }
-        create("musickit") {
-            dimension = "sdk"
-        }
     }
 
     signingConfigs {
         create("release") {
             val keystoreFile = System.getenv("KEYSTORE_FILE")
-            if (!keystoreFile.isNullOrBlank() && file(keystoreFile).exists()) {
+            val keystorePassword = System.getenv("KEYSTORE_PASSWORD")
+            val releaseKeyAlias = System.getenv("KEY_ALIAS")
+            val releaseKeyPassword = System.getenv("KEY_PASSWORD")
+            if (
+                !keystoreFile.isNullOrBlank() &&
+                file(keystoreFile).exists() &&
+                !keystorePassword.isNullOrBlank() &&
+                !releaseKeyAlias.isNullOrBlank() &&
+                !releaseKeyPassword.isNullOrBlank()
+            ) {
                 storeFile = file(keystoreFile)
-                storePassword = System.getenv("KEYSTORE_PASSWORD")
-                keyAlias = System.getenv("KEY_ALIAS")
-                keyPassword = System.getenv("KEY_PASSWORD")
+                storePassword = keystorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
             }
         }
     }
@@ -57,8 +78,10 @@ android {
                 "proguard-rules.pro",
             )
             val releaseConfig = signingConfigs.getByName("release")
-            if (releaseConfig.storeFile != null) {
-                signingConfig = releaseConfig
+            signingConfig = if (releaseConfig.storeFile != null) {
+                releaseConfig
+            } else {
+                signingConfigs.getByName("debug")
             }
         }
     }

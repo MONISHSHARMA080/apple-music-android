@@ -16,16 +16,6 @@ android {
         minSdk = 28
     }
 
-    flavorDimensions += "sdk"
-    productFlavors {
-        create("mock") {
-            dimension = "sdk"
-        }
-        create("musickit") {
-            dimension = "sdk"
-        }
-    }
-
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_21
         targetCompatibility = JavaVersion.VERSION_21
@@ -42,8 +32,8 @@ dependencies {
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)
 
-    // Place MediaPlayback-release-1.1.4.aar in core/playback/libs/ for the musickit flavor
-    "musickitImplementation"(fileTree(mapOf("dir" to "libs", "include" to listOf("*.aar"))))
+    // Place MediaPlayback-release-1.1.4.aar in core/playback/libs/
+    implementation(fileTree(mapOf("dir" to "libs", "include" to listOf("*.aar"))))
 
     testImplementation(libs.junit)
 }
