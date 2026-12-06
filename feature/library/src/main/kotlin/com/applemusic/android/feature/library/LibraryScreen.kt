@@ -10,16 +10,19 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Album
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.DownloadDone
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.material.icons.rounded.QueueMusic
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -51,6 +54,7 @@ private val LibraryCategories = listOf(
 
 @Composable
 fun LibraryScreen(
+    onOpenDetail: (id: String, title: String, subtitle: String, metadata: String) -> Unit = { _, _, _, _ -> },
     viewModel: LibraryViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -68,13 +72,62 @@ fun LibraryScreen(
             Text(text = "Library", style = MaterialTheme.typography.displaySmall)
         }
 
+        // iOS 26 Library Pins strip for instant access to pinned playlists/albums
+        if (state.playlists.isNotEmpty()) {
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.PushPin,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(16.dp),
+                        )
+                        Text(
+                            text = "Pinned",
+                            style = MaterialTheme.typography.titleMedium,
+                        )
+                    }
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        items(state.playlists.take(4), key = { it.id }) { pinned ->
+                            MediaSquareCard(
+                                id = pinned.id,
+                                title = pinned.name,
+                                subtitle = pinned.curatorName ?: "Pinned",
+                                artwork = pinned.artwork,
+                                width = 112.dp,
+                                onClick = {
+                                    onOpenDetail(
+                                        pinned.id,
+                                        pinned.name,
+                                        pinned.curatorName ?: "Pinned Playlist",
+                                        "PINNED IN LIBRARY",
+                                    )
+                                },
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
         item(span = { GridItemSpan(maxLineSpan) }) {
             Column {
                 LibraryCategories.forEachIndexed { index, category ->
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable { }
+                            .clickable {
+                                onOpenDetail(
+                                    "cat-${category.label}",
+                                    category.label,
+                                    "Your Library",
+                                    "LIBRARY COLLECTION",
+                                )
+                            }
                             .padding(vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(14.dp),
@@ -113,7 +166,15 @@ fun LibraryScreen(
                 id = album.id,
                 title = album.title,
                 subtitle = album.artistName,
-                onClick = { viewModel.playAlbum(album) },
+                artwork = album.artwork,
+                onClick = {
+                    onOpenDetail(
+                        album.id,
+                        album.title,
+                        album.artistName,
+                        "ALBUM · ${album.releaseYear ?: 2026}",
+                    )
+                },
                 modifier = Modifier.fillMaxWidth(),
             )
         }

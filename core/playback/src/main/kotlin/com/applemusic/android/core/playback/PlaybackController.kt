@@ -9,9 +9,14 @@ interface PlaybackController {
     val snapshot: StateFlow<PlaybackSnapshot>
 
     fun playSong(song: Song)
+    fun playQueue(songs: List<Song>, startIndex: Int = 0)
     fun togglePlayPause()
     fun skipToNext()
     fun skipToPrevious()
     fun seekTo(positionMs: Long)
     fun setPreferredAudioQuality(quality: AudioQuality)
+    fun toggleShuffle()
+    fun cycleRepeatMode()
+    fun toggleAutoMix()
+    fun setVolume(volume: Float)
 }

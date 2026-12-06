@@ -4,6 +4,7 @@ import com.applemusic.android.core.network.dto.ChartsResponseDto
 import com.applemusic.android.core.network.dto.PlaylistDto
 import com.applemusic.android.core.network.dto.ResourceListDto
 import com.applemusic.android.core.network.dto.SearchResponseDto
+import com.applemusic.android.core.network.dto.SongDto
 import com.applemusic.android.core.network.dto.StationDto
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
@@ -62,6 +63,18 @@ class AppleMusicApiClient(
         parameter("types", types)
         parameter("limit", limit)
     }.body()
+
+    suspend fun getAlbumTracks(
+        albumId: String,
+        storefront: String = DEFAULT_STOREFRONT,
+    ): ResourceListDto<SongDto> =
+        authorizedGet("catalog/$storefront/albums/$albumId/tracks").body()
+
+    suspend fun getPlaylistTracks(
+        playlistId: String,
+        storefront: String = DEFAULT_STOREFRONT,
+    ): ResourceListDto<SongDto> =
+        authorizedGet("catalog/$storefront/playlists/$playlistId/tracks").body()
 
     suspend fun getLibraryPlaylists(
         limit: Int = 25,

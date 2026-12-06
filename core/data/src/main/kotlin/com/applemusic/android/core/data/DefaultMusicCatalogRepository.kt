@@ -58,6 +58,31 @@ class DefaultMusicCatalogRepository @Inject constructor(
 
     override suspend fun loadLibraryAlbums(): List<Album> = SampleCatalog.albums
 
+    override suspend fun loadCollectionTracks(
+        collectionId: String,
+        collectionTitle: String,
+        collectionArtist: String,
+    ): List<Song> {
+        val remote = runCatching {
+            if (collectionId.startsWith("pl.")) {
+                apiClient.getPlaylistTracks(collectionId)
+            } else {
+                apiClient.getAlbumTracks(collectionId)
+            }
+        }.getOrNull()?.data?.mapNotNull { it.toDomain() }.orEmpty()
+
+        if (remote.isNotEmpty()) return remote
+
+        return SampleCatalog.songs.mapIndexed { idx, base ->
+            base.copy(
+                id = "$collectionId-${base.id}",
+                albumName = collectionTitle,
+                artistName = if (collectionArtist == "Your Library") base.artistName else collectionArtist,
+                durationMs = base.durationMs + idx * 4_000L,
+            )
+        }
+    }
+
     override suspend fun search(query: String): SearchResults {
         val trimmed = query.trim()
         if (trimmed.isEmpty()) return SearchResults(emptyList(), emptyList(), emptyList())

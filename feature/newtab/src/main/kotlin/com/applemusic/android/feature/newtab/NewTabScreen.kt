@@ -21,10 +21,10 @@ import com.applemusic.android.core.designsystem.components.EditorialHeroCard
 import com.applemusic.android.core.designsystem.components.MediaSquareCard
 import com.applemusic.android.core.designsystem.components.SectionHeader
 import com.applemusic.android.core.designsystem.components.SongListRow
-import com.applemusic.android.core.model.Song
 
 @Composable
 fun NewTabScreen(
+    onOpenDetail: (id: String, title: String, subtitle: String, metadata: String) -> Unit = { _, _, _, _ -> },
     viewModel: NewTabViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -55,17 +55,13 @@ fun NewTabScreen(
                         eyebrow = "New Album",
                         title = album.title,
                         subtitle = album.artistName,
+                        artwork = album.artwork,
                         onClick = {
-                            viewModel.playSong(
-                                Song(
-                                    id = album.id,
-                                    title = album.title,
-                                    artistName = album.artistName,
-                                    albumName = album.title,
-                                    durationMs = 205_000L,
-                                    supportsLossless = true,
-                                    supportsDolbyAtmos = true,
-                                ),
+                            onOpenDetail(
+                                album.id,
+                                album.title,
+                                album.artistName,
+                                "ALBUM · ${album.releaseYear ?: 2026}",
                             )
                         },
                     )
@@ -103,16 +99,13 @@ fun NewTabScreen(
                         id = playlist.id,
                         title = playlist.name,
                         subtitle = playlist.curatorName ?: "Apple Music",
+                        artwork = playlist.artwork,
                         onClick = {
-                            viewModel.playSong(
-                                Song(
-                                    id = playlist.id,
-                                    title = playlist.name,
-                                    artistName = playlist.curatorName ?: "Apple Music",
-                                    albumName = playlist.name,
-                                    durationMs = 220_000L,
-                                    supportsDolbyAtmos = true,
-                                ),
+                            onOpenDetail(
+                                playlist.id,
+                                playlist.name,
+                                playlist.curatorName ?: "Apple Music",
+                                "SPATIAL AUDIO PLAYLIST",
                             )
                         },
                     )

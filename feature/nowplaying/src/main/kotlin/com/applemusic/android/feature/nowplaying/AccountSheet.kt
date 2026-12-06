@@ -13,6 +13,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -28,6 +29,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.applemusic.android.core.auth.MusicAuthState
 import com.applemusic.android.core.model.AudioQuality
+import com.applemusic.android.core.model.LiquidGlassAppearance
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -38,6 +40,7 @@ fun AccountSheet(
 ) {
     val authState by viewModel.authState.collectAsStateWithLifecycle()
     val preferredQuality by viewModel.preferredAudioQuality.collectAsStateWithLifecycle()
+    val glassAppearance by viewModel.liquidGlassAppearance.collectAsStateWithLifecycle()
 
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(
@@ -79,6 +82,24 @@ fun AccountSheet(
 
             HorizontalDivider()
 
+            Text(text = "Liquid Glass Appearance", style = MaterialTheme.typography.titleMedium)
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                LiquidGlassAppearance.entries.forEach { option ->
+                    FilterChip(
+                        selected = glassAppearance == option,
+                        onClick = { viewModel.selectGlassAppearance(option) },
+                        label = { Text(option.name) },
+                    )
+                }
+            }
+            Text(
+                text = "iOS 26 Liquid Glass active · Material 3 Expressive reserved for next milestone",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+
+            HorizontalDivider()
+
             Text(text = "Audio Quality", style = MaterialTheme.typography.titleMedium)
             AudioQuality.entries.forEach { quality ->
                 Row(
@@ -99,15 +120,6 @@ fun AccountSheet(
                     }
                 }
             }
-
-            HorizontalDivider()
-
-            Text(text = "Design Style", style = MaterialTheme.typography.titleMedium)
-            Text(
-                text = "iOS 26 Liquid Glass (Active) · Material 3 Expressive reserved for next milestone",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
 
             Spacer(modifier = Modifier.height(12.dp))
         }

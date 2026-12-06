@@ -33,6 +33,7 @@ import com.applemusic.android.core.designsystem.components.SectionHeader
 @Composable
 fun HomeScreen(
     onOpenAccount: () -> Unit,
+    onOpenDetail: (id: String, title: String, subtitle: String, metadata: String) -> Unit = { _, _, _, _ -> },
     viewModel: HomeViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -84,11 +85,13 @@ fun HomeScreen(
                         eyebrow = playlist.curatorName ?: "Apple Music",
                         title = playlist.name,
                         subtitle = playlist.description.orEmpty(),
+                        artwork = playlist.artwork,
                         onClick = {
-                            viewModel.playQuickSample(
-                                id = playlist.id,
-                                title = playlist.name,
-                                subtitle = playlist.curatorName ?: "Apple Music",
+                            onOpenDetail(
+                                playlist.id,
+                                playlist.name,
+                                playlist.curatorName ?: "Apple Music",
+                                "PLAYLIST · UPDATED DAILY",
                             )
                         },
                     )
@@ -110,8 +113,14 @@ fun HomeScreen(
                         id = album.id,
                         title = album.title,
                         subtitle = album.artistName,
+                        artwork = album.artwork,
                         onClick = {
-                            viewModel.playQuickSample(album.id, album.title, album.artistName)
+                            onOpenDetail(
+                                album.id,
+                                album.title,
+                                album.artistName,
+                                "ALBUM · ${album.releaseYear ?: 2026}",
+                            )
                         },
                     )
                 }
@@ -132,11 +141,13 @@ fun HomeScreen(
                         id = playlist.id,
                         title = playlist.name,
                         subtitle = playlist.curatorName ?: "Made for You",
+                        artwork = playlist.artwork,
                         onClick = {
-                            viewModel.playQuickSample(
+                            onOpenDetail(
                                 playlist.id,
                                 playlist.name,
                                 playlist.curatorName ?: "Made for You",
+                                "PERSONALIZED MIX",
                             )
                         },
                     )

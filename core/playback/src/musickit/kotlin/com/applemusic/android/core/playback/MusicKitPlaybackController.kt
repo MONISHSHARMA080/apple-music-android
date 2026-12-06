@@ -5,6 +5,8 @@ import com.apple.android.music.playback.controller.MediaPlayerController
 import com.apple.android.music.playback.controller.MediaPlayerControllerFactory
 import com.apple.android.music.playback.model.MediaItemType
 import com.apple.android.music.playback.model.MediaPlayerException
+import com.apple.android.music.playback.model.PlaybackRepeatMode
+import com.apple.android.music.playback.model.PlaybackShuffleMode
 import com.apple.android.music.playback.model.PlaybackState
 import com.apple.android.music.playback.model.PlayerQueueItem
 import com.apple.android.music.playback.queue.CatalogPlaybackQueueItemProvider
@@ -12,6 +14,7 @@ import com.apple.android.sdk.authentication.TokenProvider
 import com.applemusic.android.core.model.AudioQuality
 import com.applemusic.android.core.model.PlaybackSnapshot
 import com.applemusic.android.core.model.PlaybackStatus
+import com.applemusic.android.core.model.RepeatMode
 import com.applemusic.android.core.model.Song
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
@@ -21,9 +24,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 
-/**
- * Bridges Apple's MediaPlayback SDK 1.1.4 (MediaPlayerController) into reactive UDF StateFlow.
- */
 @Singleton
 class MusicKitPlaybackController @Inject constructor(
     @ApplicationContext context: Context,
@@ -38,16 +38,25 @@ class MusicKitPlaybackController @Inject constructor(
     private val _snapshot = MutableStateFlow(PlaybackSnapshot())
     override val snapshot: StateFlow<PlaybackSnapshot> = _snapshot.asStateFlow()
 
-    override fun playSong(song: Song) {
+    override fun playSong(song: Song) = playQueue(listOf(song), 0)
+
+    override fun playQueue(songs: List<Song>, startIndex: Int) {
+        if (songs.isEmpty()) return
+        val safeIndex = startIndex.coerceIn(0, songs.lastIndex)
+        val ids = songs.map { it.id }.toTypedArray()
         val provider = CatalogPlaybackQueueItemProvider.Builder()
-            .items(MediaItemType.SONG, song.id)
+            .items(MediaItemType.SONG, *ids)
+            .startItemIndex(safeIndex)
             .build()
         controller.prepare(provider, true)
+        val startSong = songs[safeIndex]
         _snapshot.update {
             it.copy(
-                currentSong = song,
+                currentSong = startSong,
+                queue = songs,
+                currentIndex = safeIndex,
                 status = PlaybackStatus.Loading,
-                durationMs = song.durationMs,
+                durationMs = startSong.durationMs,
                 positionMs = 0L,
             )
         }
@@ -76,6 +85,38 @@ class MusicKitPlaybackController @Inject constructor(
 
     override fun setPreferredAudioQuality(quality: AudioQuality) {
         _snapshot.update { it.copy(activeAudioQuality = quality) }
+    }
+
+    override fun toggleShuffle() {
+        val enable = !_snapshot.value.isShuffleEnabled
+        controller.shuffleMode = if (enable) {
+            PlaybackShuffleMode.SHUFFLE_MODE_SONGS
+        } else {
+            PlaybackShuffleMode.SHUFFLE_MODE_OFF
+        }
+        _snapshot.update { it.copy(isShuffleEnabled = enable) }
+    }
+
+    override fun cycleRepeatMode() {
+        val next = when (_snapshot.value.repeatMode) {
+            RepeatMode.Off -> RepeatMode.All
+            RepeatMode.All -> RepeatMode.One
+            RepeatMode.One -> RepeatMode.Off
+        }
+        controller.repeatMode = when (next) {
+            RepeatMode.Off -> PlaybackRepeatMode.REPEAT_MODE_OFF
+            RepeatMode.All -> PlaybackRepeatMode.REPEAT_MODE_ALL
+            RepeatMode.One -> PlaybackRepeatMode.REPEAT_MODE_ONE
+        }
+        _snapshot.update { it.copy(repeatMode = next) }
+    }
+
+    override fun toggleAutoMix() {
+        _snapshot.update { it.copy(isAutoMixEnabled = !it.isAutoMixEnabled) }
+    }
+
+    override fun setVolume(volume: Float) {
+        _snapshot.update { it.copy(volume = volume.coerceIn(0f, 1f)) }
     }
 
     override fun onPlaybackStateChanged(

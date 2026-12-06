@@ -5,6 +5,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -23,9 +24,13 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -34,9 +39,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.applemusic.android.core.designsystem.components.MediaSquareCard
 import com.applemusic.android.core.designsystem.components.SectionHeader
 import com.applemusic.android.core.designsystem.components.SongListRow
 import com.applemusic.android.core.designsystem.components.artworkBrushFor
+
+private enum class SearchScope(val label: String) {
+    AppleMusic("Apple Music"),
+    Library("Your Library"),
+}
 
 private val BrowseCategories = listOf(
     "Spatial Audio",
@@ -51,9 +62,11 @@ private val BrowseCategories = listOf(
 
 @Composable
 fun SearchScreen(
+    onOpenDetail: (id: String, title: String, subtitle: String, metadata: String) -> Unit = { _, _, _, _ -> },
     viewModel: SearchViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    var scope by remember { mutableStateOf(SearchScope.AppleMusic) }
 
     LazyVerticalGrid(
         columns = GridCells.Fixed(2),
@@ -93,6 +106,52 @@ fun SearchScreen(
             )
         }
 
+        // Apple Music / Your Library segmented scope bar
+        item(span = { GridItemSpan(maxLineSpan) }) {
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = MaterialTheme.colorScheme.surface,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Row(
+                    modifier = Modifier.padding(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    SearchScope.entries.forEach { option ->
+                        val selected = scope == option
+                        Surface(
+                            shape = RoundedCornerShape(9.dp),
+                            color = if (selected) {
+                                MaterialTheme.colorScheme.surfaceVariant
+                            } else {
+                                Color.Transparent
+                            },
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(9.dp))
+                                .clickable { scope = option },
+                        ) {
+                            Box(
+                                modifier = Modifier.padding(vertical = 8.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    text = option.label,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                                    color = if (selected) {
+                                        MaterialTheme.colorScheme.onSurface
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    },
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
         if (state.query.isBlank()) {
             item(span = { GridItemSpan(maxLineSpan) }) {
                 SectionHeader(title = "Browse Categories", showChevron = false)
@@ -117,6 +176,7 @@ fun SearchScreen(
                 }
             }
         } else {
+            val hasResults = state.results.songs.isNotEmpty() || state.results.albums.isNotEmpty()
             if (state.results.songs.isNotEmpty()) {
                 item(span = { GridItemSpan(maxLineSpan) }) {
                     SectionHeader(title = "Songs", showChevron = false)
@@ -128,10 +188,33 @@ fun SearchScreen(
                 ) { song ->
                     SongListRow(song = song, onClick = { viewModel.playSong(song) })
                 }
-            } else if (!state.isSearching) {
+            }
+            if (state.results.albums.isNotEmpty()) {
+                item(span = { GridItemSpan(maxLineSpan) }) {
+                    SectionHeader(title = "Albums", showChevron = false)
+                }
+                items(state.results.albums, key = { it.id }) { album ->
+                    MediaSquareCard(
+                        id = album.id,
+                        title = album.title,
+                        subtitle = album.artistName,
+                        artwork = album.artwork,
+                        onClick = {
+                            onOpenDetail(
+                                album.id,
+                                album.title,
+                                album.artistName,
+                                "ALBUM · ${album.releaseYear ?: 2026}",
+                            )
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            }
+            if (!hasResults && !state.isSearching) {
                 item(span = { GridItemSpan(maxLineSpan) }) {
                     Text(
-                        text = "No results for \"${state.query}\"",
+                        text = "No results for \"${state.query}\" in ${scope.label}",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
