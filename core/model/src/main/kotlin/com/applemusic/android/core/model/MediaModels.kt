@@ -31,6 +31,13 @@ enum class PlaybackStatus {
 }
 
 @Serializable
+enum class RepeatMode {
+    Off,
+    All,
+    One,
+}
+
+@Serializable
 data class Artwork(
     val urlTemplate: String,
     val width: Int = 600,
@@ -91,4 +98,7 @@ data class PlaybackSnapshot(
     val durationMs: Long = 0L,
     val activeAudioQuality: AudioQuality = AudioQuality.HighQuality256,
     val isShuffleEnabled: Boolean = false,
+    val repeatMode: RepeatMode = RepeatMode.Off,
+    val isAutoMixEnabled: Boolean = true,
+    val volume: Float = 0.72f,
 )

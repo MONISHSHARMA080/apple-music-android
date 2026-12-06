@@ -18,7 +18,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Explicit
-import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Radio
 import androidx.compose.material3.Icon
@@ -35,6 +34,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.applemusic.android.core.model.Artwork
 import com.applemusic.android.core.model.Song
 
 private val ArtworkGradients = listOf(
@@ -84,6 +84,7 @@ fun MediaSquareCard(
     subtitle: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    artwork: Artwork? = null,
     width: Dp = 156.dp,
 ) {
     Column(
@@ -92,21 +93,16 @@ fun MediaSquareCard(
             .clip(RoundedCornerShape(12.dp))
             .clickable(onClick = onClick),
     ) {
-        Box(
+        ArtworkImage(
+            seedId = id,
+            artwork = artwork,
+            contentDescription = title,
+            fallbackIconSize = 42.dp,
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(1f)
-                .clip(RoundedCornerShape(12.dp))
-                .background(artworkBrushFor(id)),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                imageVector = Icons.Rounded.MusicNote,
-                contentDescription = null,
-                tint = Color.White.copy(alpha = 0.85f),
-                modifier = Modifier.size(44.dp),
-            )
-        }
+                .clip(RoundedCornerShape(12.dp)),
+        )
         Spacer(modifier = Modifier.height(8.dp))
         Text(
             text = title,
@@ -132,6 +128,7 @@ fun EditorialHeroCard(
     subtitle: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    artwork: Artwork? = null,
 ) {
     Column(
         modifier = modifier
@@ -163,12 +160,20 @@ fun EditorialHeroCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(172.dp)
-                .clip(RoundedCornerShape(14.dp))
-                .background(artworkBrushFor(id)),
-            contentAlignment = Alignment.BottomEnd,
+                .clip(RoundedCornerShape(14.dp)),
         ) {
+            ArtworkImage(
+                seedId = id,
+                artwork = artwork,
+                contentDescription = title,
+                sizePx = 800,
+                fallbackIconSize = 52.dp,
+                modifier = Modifier.matchParentSize(),
+            )
             Surface(
-                modifier = Modifier.padding(12.dp),
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(12.dp),
                 shape = CircleShape,
                 color = Color.Black.copy(alpha = 0.45f),
             ) {
@@ -201,20 +206,16 @@ fun SongListRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Box(
+        ArtworkImage(
+            seedId = song.id,
+            artwork = song.artwork,
+            contentDescription = song.title,
+            sizePx = 160,
+            fallbackIconSize = 22.dp,
             modifier = Modifier
                 .size(48.dp)
-                .clip(RoundedCornerShape(8.dp))
-                .background(artworkBrushFor(song.id)),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                imageVector = Icons.Rounded.MusicNote,
-                contentDescription = null,
-                tint = Color.White.copy(alpha = 0.85f),
-                modifier = Modifier.size(22.dp),
-            )
-        }
+                .clip(RoundedCornerShape(8.dp)),
+        )
 
         if (rank != null) {
             Text(
@@ -265,6 +266,7 @@ fun LiveRadioCard(
     isLive: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    artwork: Artwork? = null,
 ) {
     Row(
         modifier = modifier
@@ -276,20 +278,17 @@ fun LiveRadioCard(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        Box(
+        ArtworkImage(
+            seedId = id,
+            artwork = artwork,
+            contentDescription = name,
+            sizePx = 240,
+            fallbackIcon = Icons.Rounded.Radio,
+            fallbackIconSize = 30.dp,
             modifier = Modifier
                 .size(72.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .background(artworkBrushFor(id)),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                imageVector = Icons.Rounded.Radio,
-                contentDescription = null,
-                tint = Color.White,
-                modifier = Modifier.size(30.dp),
-            )
-        }
+                .clip(RoundedCornerShape(12.dp)),
+        )
 
         Column(modifier = Modifier.weight(1f)) {
             if (isLive) {

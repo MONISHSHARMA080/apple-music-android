@@ -14,4 +14,8 @@ interface PlaybackController {
     fun skipToPrevious()
     fun seekTo(positionMs: Long)
     fun setPreferredAudioQuality(quality: AudioQuality)
+    fun toggleShuffle()
+    fun cycleRepeatMode()
+    fun toggleAutoMix()
+    fun setVolume(volume: Float)
 }

@@ -32,6 +32,9 @@ dependencies {
     implementation(libs.androidx.compose.ui.tooling.preview)
     debugImplementation(libs.androidx.compose.ui.tooling)
 
+    implementation(libs.coil.compose)
+    implementation(libs.coil.network.ktor3)
+
     // Authentic Apple iOS 26 Liquid Glass lensing & refraction shader library
     api(libs.kyant.backdrop)
 }
