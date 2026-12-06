@@ -1,0 +1,39 @@
+plugins {
+    alias(libs.plugins.android.library)
+    alias(libs.plugins.ksp)
+    alias(libs.plugins.hilt)
+}
+
+android {
+    namespace = "com.applemusic.android.core.auth"
+    compileSdk = 37
+
+    defaultConfig {
+        minSdk = 28
+    }
+
+    flavorDimensions += "sdk"
+    productFlavors {
+        create("mock") {
+            dimension = "sdk"
+        }
+        create("musickit") {
+            dimension = "sdk"
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_21
+        targetCompatibility = JavaVersion.VERSION_21
+    }
+}
+
+dependencies {
+    implementation(project(":core:model"))
+    implementation(libs.kotlinx.coroutines.core)
+    implementation(libs.hilt.android)
+    ksp(libs.hilt.compiler)
+
+    // Place MusicKitAuth-release-1.1.5.aar in core/auth/libs/ for the musickit flavor
+    "musickitImplementation"(fileTree(mapOf("dir" to "libs", "include" to listOf("*.aar"))))
+}
