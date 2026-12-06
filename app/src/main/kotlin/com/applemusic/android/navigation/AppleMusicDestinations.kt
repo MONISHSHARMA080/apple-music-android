@@ -30,6 +30,11 @@ data class MediaDetailRoute(
     val metadata: String,
 ) : AppleMusicDestination
 
+@Serializable
+data class ArtistDetailRoute(
+    val artistName: String,
+) : AppleMusicDestination
+
 data class TopLevelDestination(
     val route: AppleMusicTab,
     val label: String,

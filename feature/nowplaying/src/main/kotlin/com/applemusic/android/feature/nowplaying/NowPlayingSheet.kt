@@ -4,6 +4,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,9 +27,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.automirrored.rounded.VolumeDown
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
+import androidx.compose.material.icons.rounded.Airplay
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.FormatQuote
-import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Repeat
@@ -36,19 +38,16 @@ import androidx.compose.material.icons.rounded.RepeatOne
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
+import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.StarOutline
 import androidx.compose.material.icons.rounded.Translate
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
-import androidx.compose.material3.SliderState
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberSliderState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -58,6 +57,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -66,6 +67,8 @@ import com.applemusic.android.core.designsystem.components.ArtworkImage
 import com.applemusic.android.core.designsystem.components.SongListRow
 import com.applemusic.android.core.designsystem.components.artworkBrushFor
 import com.applemusic.android.core.designsystem.liquid.AudioQualityBadge
+import com.applemusic.android.core.designsystem.liquid.LiquidGlassCircleButton
+import com.applemusic.android.core.designsystem.liquid.LiquidGlassSlider
 import com.applemusic.android.core.designsystem.liquid.LiquidGlassSurface
 import com.applemusic.android.core.model.PlaybackStatus
 import com.applemusic.android.core.model.RepeatMode
@@ -75,12 +78,15 @@ import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 @Composable
 fun NowPlayingSheet(
     onDismiss: () -> Unit,
+    onOpenArtist: (String) -> Unit = {},
     viewModel: NowPlayingViewModel = hiltViewModel(),
 ) {
     val snapshot by viewModel.playbackSnapshot.collectAsStateWithLifecycle()
     val overlayMode by viewModel.overlayMode.collectAsStateWithLifecycle()
     val upNext by viewModel.upNext.collectAsStateWithLifecycle()
     var showTranslation by remember { mutableStateOf(false) }
+    var isFavorited by remember(snapshot.currentSong?.id) { mutableStateOf(false) }
+    var dragDownAccumulated by remember { mutableFloatStateOf(0f) }
 
     val song = snapshot.currentSong
     val isPlaying = snapshot.status == PlaybackStatus.Playing
@@ -92,10 +98,24 @@ fun NowPlayingSheet(
     val backdrop = rememberLayerBackdrop()
     val duration = snapshot.durationMs.coerceAtLeast(1L)
     val progress = (snapshot.positionMs.toFloat() / duration.toFloat()).coerceIn(0f, 1f)
-    val progressSliderState = rememberSyncedSliderState(progress)
-    val volumeSliderState = rememberSyncedSliderState(snapshot.volume)
 
-    Box(modifier = Modifier.fillMaxSize()) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .pointerInput(Unit) {
+                detectVerticalDragGestures(
+                    onDragStart = { dragDownAccumulated = 0f },
+                    onVerticalDrag = { _, dragAmount ->
+                        if (dragAmount > 0f) dragDownAccumulated += dragAmount
+                    },
+                    onDragEnd = {
+                        if (dragDownAccumulated > 140f) onDismiss()
+                        dragDownAccumulated = 0f
+                    },
+                )
+            },
+    ) {
+        // Dynamic artwork-derived ambient background captured for Liquid Glass refraction
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -103,7 +123,7 @@ fun NowPlayingSheet(
                 .background(artworkBrushFor(song?.id ?: "default"))
                 .background(
                     Brush.verticalGradient(
-                        colors = listOf(Color(0x55000000), Color(0xD8000000)),
+                        colors = listOf(Color(0x40000000), Color(0xCC000000)),
                     ),
                 ),
         )
@@ -116,30 +136,88 @@ fun NowPlayingSheet(
                 .padding(horizontal = 24.dp, vertical = 10.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
+            // Authentic iOS 26 centered grabber pill (tap or swipe down to collapse)
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(onClick = onDismiss)
+                    .padding(vertical = 8.dp),
+                contentAlignment = Alignment.Center,
             ) {
-                Spacer(modifier = Modifier.size(40.dp))
                 Box(
                     modifier = Modifier
                         .width(40.dp)
                         .height(5.dp)
                         .clip(CircleShape)
-                        .background(Color.White.copy(alpha = 0.4f)),
+                        .background(Color.White.copy(alpha = 0.45f)),
                 )
-                IconButton(onClick = onDismiss) {
-                    Icon(
-                        imageVector = Icons.Rounded.KeyboardArrowDown,
-                        contentDescription = "Collapse Now Playing",
+            }
+
+            // Compact top track header when Lyrics or Up Next is active (matches iOS 26)
+            if (overlayMode != NowPlayingOverlayMode.Artwork) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    ArtworkImage(
+                        seedId = song?.id ?: "default",
+                        artwork = song?.artwork,
+                        contentDescription = song?.title,
+                        sizePx = 200,
+                        fallbackIconSize = 22.dp,
+                        modifier = Modifier
+                            .size(50.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .clickable { viewModel.toggleMode(overlayMode) },
+                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = song?.title ?: "Not Playing",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Color.White,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            text = song?.artistName ?: "Apple Music",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = Color.White.copy(alpha = 0.72f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.clickable {
+                                song?.artistName?.let {
+                                    onDismiss()
+                                    onOpenArtist(it)
+                                }
+                            },
+                        )
+                    }
+                    LiquidGlassCircleButton(
+                        backdrop = backdrop,
+                        icon = if (isFavorited) Icons.Rounded.Star else Icons.Rounded.StarOutline,
+                        contentDescription = "Favorite",
+                        tint = if (isFavorited) MaterialTheme.colorScheme.primary else Color.White,
+                        onClick = { isFavorited = !isFavorited },
+                        size = 36.dp,
+                        iconSize = 18.dp,
+                    )
+                    LiquidGlassCircleButton(
+                        backdrop = backdrop,
+                        icon = Icons.Rounded.MoreHoriz,
+                        contentDescription = "More",
                         tint = Color.White,
+                        onClick = {},
+                        size = 36.dp,
+                        iconSize = 18.dp,
                     )
                 }
             }
 
-            Spacer(modifier = Modifier.height(8.dp))
-
+            // Main Stage: Full Artwork / Time-Synced Lyrics / Up Next
             Box(
                 modifier = Modifier
                     .weight(1f)
@@ -155,10 +233,10 @@ fun NowPlayingSheet(
                             sizePx = 1000,
                             fallbackIconSize = 96.dp,
                             modifier = Modifier
-                                .fillMaxWidth(0.88f)
+                                .fillMaxWidth(0.92f)
                                 .aspectRatio(1f)
                                 .scale(artworkScale)
-                                .clip(RoundedCornerShape(20.dp)),
+                                .clip(RoundedCornerShape(22.dp)),
                         )
                     }
 
@@ -170,19 +248,21 @@ fun NowPlayingSheet(
                                     .padding(bottom = 12.dp),
                                 horizontalArrangement = Arrangement.End,
                             ) {
-                                Surface(
+                                LiquidGlassSurface(
+                                    backdrop = backdrop,
                                     shape = CircleShape,
-                                    color = if (showTranslation) {
-                                        MaterialTheme.colorScheme.primary
+                                    tintOverride = if (showTranslation) {
+                                        MaterialTheme.colorScheme.primary.copy(alpha = 0.85f)
                                     } else {
-                                        Color.White.copy(alpha = 0.16f)
+                                        null
                                     },
+                                    contentColor = Color.White,
                                     modifier = Modifier
                                         .clip(CircleShape)
                                         .clickable { showTranslation = !showTranslation },
                                 ) {
                                     Row(
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                                     ) {
@@ -202,7 +282,7 @@ fun NowPlayingSheet(
                             }
                             LazyColumn(
                                 modifier = Modifier.weight(1f),
-                                verticalArrangement = Arrangement.spacedBy(18.dp),
+                                verticalArrangement = Arrangement.spacedBy(20.dp),
                             ) {
                                 items(viewModel.sampleLyrics) { line ->
                                     val isActive = snapshot.positionMs >= line.timestampMs
@@ -210,13 +290,14 @@ fun NowPlayingSheet(
                                         Text(
                                             text = line.text,
                                             style = MaterialTheme.typography.headlineSmall,
-                                            color = if (isActive) Color.White else Color.White.copy(alpha = 0.38f),
+                                            fontWeight = FontWeight.Bold,
+                                            color = if (isActive) Color.White else Color.White.copy(alpha = 0.36f),
                                         )
                                         if (showTranslation) {
                                             Text(
                                                 text = "· ${line.text}",
                                                 style = MaterialTheme.typography.bodySmall,
-                                                color = Color.White.copy(alpha = 0.65f),
+                                                color = Color.White.copy(alpha = 0.68f),
                                             )
                                         }
                                     }
@@ -239,35 +320,40 @@ fun NowPlayingSheet(
                                     Text(
                                         text = "Playing Next",
                                         style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.SemiBold,
                                         color = Color.White,
                                     )
-                                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                        IconButton(onClick = viewModel::toggleShuffle) {
-                                            Icon(
-                                                imageVector = Icons.Rounded.Shuffle,
-                                                contentDescription = "Shuffle",
-                                                tint = if (snapshot.isShuffleEnabled) {
-                                                    MaterialTheme.colorScheme.primary
-                                                } else {
-                                                    Color.White.copy(alpha = 0.7f)
-                                                },
-                                            )
-                                        }
-                                        IconButton(onClick = viewModel::cycleRepeatMode) {
-                                            Icon(
-                                                imageVector = if (snapshot.repeatMode == RepeatMode.One) {
-                                                    Icons.Rounded.RepeatOne
-                                                } else {
-                                                    Icons.Rounded.Repeat
-                                                },
-                                                contentDescription = "Repeat",
-                                                tint = if (snapshot.repeatMode != RepeatMode.Off) {
-                                                    MaterialTheme.colorScheme.primary
-                                                } else {
-                                                    Color.White.copy(alpha = 0.7f)
-                                                },
-                                            )
-                                        }
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        LiquidGlassCircleButton(
+                                            backdrop = backdrop,
+                                            icon = Icons.Rounded.Shuffle,
+                                            contentDescription = "Shuffle",
+                                            tint = if (snapshot.isShuffleEnabled) {
+                                                MaterialTheme.colorScheme.primary
+                                            } else {
+                                                Color.White
+                                            },
+                                            onClick = viewModel::toggleShuffle,
+                                            size = 38.dp,
+                                            iconSize = 18.dp,
+                                        )
+                                        LiquidGlassCircleButton(
+                                            backdrop = backdrop,
+                                            icon = if (snapshot.repeatMode == RepeatMode.One) {
+                                                Icons.Rounded.RepeatOne
+                                            } else {
+                                                Icons.Rounded.Repeat
+                                            },
+                                            contentDescription = "Repeat",
+                                            tint = if (snapshot.repeatMode != RepeatMode.Off) {
+                                                MaterialTheme.colorScheme.primary
+                                            } else {
+                                                Color.White
+                                            },
+                                            onClick = viewModel::cycleRepeatMode,
+                                            size = 38.dp,
+                                            iconSize = 18.dp,
+                                        )
                                     }
                                 }
                             }
@@ -284,63 +370,86 @@ fun NowPlayingSheet(
 
             Spacer(modifier = Modifier.height(14.dp))
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = song?.title ?: "Not Playing",
-                        style = MaterialTheme.typography.headlineSmall,
-                        color = Color.White,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+            // Track Metadata + Liquid Glass Star / More buttons (shown in Artwork mode)
+            if (overlayMode == NowPlayingOverlayMode.Artwork) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = song?.title ?: "Not Playing",
+                            style = MaterialTheme.typography.headlineSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            text = song?.artistName ?: "Apple Music",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = Color.White.copy(alpha = 0.74f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.clickable {
+                                song?.artistName?.let {
+                                    onDismiss()
+                                    onOpenArtist(it)
+                                }
+                            },
+                        )
+                    }
+                    LiquidGlassCircleButton(
+                        backdrop = backdrop,
+                        icon = if (isFavorited) Icons.Rounded.Star else Icons.Rounded.StarOutline,
+                        contentDescription = "Favorite Song",
+                        tint = if (isFavorited) MaterialTheme.colorScheme.primary else Color.White,
+                        onClick = { isFavorited = !isFavorited },
+                        size = 36.dp,
+                        iconSize = 18.dp,
                     )
-                    Text(
-                        text = song?.artistName ?: "Apple Music",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = Color.White.copy(alpha = 0.72f),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+                    LiquidGlassCircleButton(
+                        backdrop = backdrop,
+                        icon = Icons.Rounded.MoreHoriz,
+                        contentDescription = "More Options",
+                        tint = Color.White,
+                        onClick = {},
+                        size = 36.dp,
+                        iconSize = 18.dp,
                     )
                 }
-                AudioQualityBadge(quality = snapshot.activeAudioQuality)
+
+                Spacer(modifier = Modifier.height(10.dp))
             }
 
-            Spacer(modifier = Modifier.height(8.dp))
-
-            Slider(
-                state = progressSliderState,
-                onValueChange = { fraction ->
-                    progressSliderState.value = fraction
-                    viewModel.seekTo((fraction * duration).toLong())
-                },
-                colors = SliderDefaults.colors(
-                    thumbColor = Color.White,
-                    activeTrackColor = Color.White,
-                    inactiveTrackColor = Color.White.copy(alpha = 0.28f),
-                ),
+            // Sleek iOS 26 Capsule Scrubber (replaces Material 3 vertical-bar Slider)
+            LiquidGlassSlider(
+                value = progress,
+                onValueChange = { fraction -> viewModel.seekTo((fraction * duration).toLong()) },
                 modifier = Modifier.fillMaxWidth(),
             )
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
                     text = formatDuration(snapshot.positionMs),
                     style = MaterialTheme.typography.labelSmall,
-                    color = Color.White.copy(alpha = 0.7f),
+                    color = Color.White.copy(alpha = 0.72f),
                 )
+                AudioQualityBadge(quality = snapshot.activeAudioQuality)
                 Text(
                     text = "-${formatDuration((duration - snapshot.positionMs).coerceAtLeast(0L))}",
                     style = MaterialTheme.typography.labelSmall,
-                    color = Color.White.copy(alpha = 0.7f),
+                    color = Color.White.copy(alpha = 0.72f),
                 )
             }
 
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(10.dp))
 
+            // Primary Transport Controls
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceEvenly,
@@ -351,7 +460,7 @@ fun NowPlayingSheet(
                         imageVector = Icons.Rounded.SkipPrevious,
                         contentDescription = "Previous",
                         tint = Color.White,
-                        modifier = Modifier.size(38.dp),
+                        modifier = Modifier.size(40.dp),
                     )
                 }
                 IconButton(onClick = viewModel::togglePlayPause, modifier = Modifier.size(72.dp)) {
@@ -367,54 +476,49 @@ fun NowPlayingSheet(
                         imageVector = Icons.Rounded.SkipNext,
                         contentDescription = "Next",
                         tint = Color.White,
-                        modifier = Modifier.size(38.dp),
+                        modifier = Modifier.size(40.dp),
                     )
                 }
             }
 
-            // Volume slider (Apple Music iOS standard)
+            Spacer(modifier = Modifier.height(4.dp))
+
+            // Sleek iOS 26 Capsule Volume Slider
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Rounded.VolumeDown,
                     contentDescription = null,
-                    tint = Color.White.copy(alpha = 0.7f),
+                    tint = Color.White.copy(alpha = 0.72f),
                     modifier = Modifier.size(18.dp),
                 )
-                Slider(
-                    state = volumeSliderState,
-                    onValueChange = { volume ->
-                        volumeSliderState.value = volume
-                        viewModel.setVolume(volume)
-                    },
-                    colors = SliderDefaults.colors(
-                        thumbColor = Color.White,
-                        activeTrackColor = Color.White,
-                        inactiveTrackColor = Color.White.copy(alpha = 0.25f),
-                    ),
+                LiquidGlassSlider(
+                    value = snapshot.volume,
+                    onValueChange = viewModel::setVolume,
                     modifier = Modifier.weight(1f),
                 )
                 Icon(
                     imageVector = Icons.AutoMirrored.Rounded.VolumeUp,
                     contentDescription = null,
-                    tint = Color.White.copy(alpha = 0.7f),
+                    tint = Color.White.copy(alpha = 0.72f),
                     modifier = Modifier.size(18.dp),
                 )
             }
 
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(12.dp))
 
-            // Liquid Glass Bottom Pill: Lyrics, iOS 26 AutoMix, Up Next
+            // Floating Liquid Glass Bottom Pill: Lyrics, AutoMix, AirPlay/Output, Up Next
             LiquidGlassSurface(
                 backdrop = backdrop,
                 shape = CircleShape,
+                contentColor = Color.White,
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(24.dp),
+                    modifier = Modifier.padding(horizontal = 18.dp, vertical = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(20.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     IconButton(onClick = { viewModel.toggleMode(NowPlayingOverlayMode.Lyrics) }) {
@@ -435,8 +539,15 @@ fun NowPlayingSheet(
                             tint = if (snapshot.isAutoMixEnabled) {
                                 MaterialTheme.colorScheme.primary
                             } else {
-                                Color.White.copy(alpha = 0.7f)
+                                Color.White.copy(alpha = 0.72f)
                             },
+                        )
+                    }
+                    IconButton(onClick = {}) {
+                        Icon(
+                            imageVector = Icons.Rounded.Airplay,
+                            contentDescription = "Audio Output",
+                            tint = Color.White.copy(alpha = 0.82f),
                         )
                     }
                     IconButton(onClick = { viewModel.toggleMode(NowPlayingOverlayMode.UpNext) }) {
@@ -454,17 +565,6 @@ fun NowPlayingSheet(
             }
         }
     }
-}
-
-@Composable
-private fun rememberSyncedSliderState(value: Float): SliderState {
-    val state = rememberSliderState(value = value)
-    LaunchedEffect(value, state.isDragging) {
-        if (!state.isDragging) {
-            state.value = value
-        }
-    }
-    return state
 }
 
 private fun formatDuration(ms: Long): String {

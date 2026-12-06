@@ -28,9 +28,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.ui.NavDisplay
 import com.applemusic.android.core.data.MusicCatalogRepository
+import com.applemusic.android.core.designsystem.components.ArtistDetailScreen
 import com.applemusic.android.core.designsystem.components.MediaDetailScreen
 import com.applemusic.android.core.designsystem.liquid.LiquidBottomDock
 import com.applemusic.android.core.designsystem.liquid.LiquidTabItem
+import com.applemusic.android.core.model.ArtistProfile
 import com.applemusic.android.core.model.Song
 import com.applemusic.android.core.playback.PlaybackController
 import com.applemusic.android.feature.home.HomeScreen
@@ -44,6 +46,7 @@ import com.applemusic.android.navigation.AppleMusicDestination
 import com.applemusic.android.navigation.AppleMusicPrimaryDestinations
 import com.applemusic.android.navigation.AppleMusicSearchDestination
 import com.applemusic.android.navigation.AppleMusicTab
+import com.applemusic.android.navigation.ArtistDetailRoute
 import com.applemusic.android.navigation.MediaDetailRoute
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
@@ -83,9 +86,18 @@ fun AppleMusicAppShell(
         }
     }
 
+    val openArtist: (String) -> Unit = { artistName ->
+        tabBarMinimized = false
+        currentBackStack.add(ArtistDetailRoute(artistName))
+    }
+
     val openDetail: (String, String, String, String) -> Unit = { id, title, subtitle, metadata ->
         tabBarMinimized = false
-        currentBackStack.add(MediaDetailRoute(id, title, subtitle, metadata))
+        if (id == "cat-Artists") {
+            currentBackStack.add(ArtistDetailRoute("Luna & The Waves"))
+        } else {
+            currentBackStack.add(MediaDetailRoute(id, title, subtitle, metadata))
+        }
     }
 
     val primaryTabs = remember {
@@ -158,7 +170,47 @@ fun AppleMusicAppShell(
                                 val idx = tracks.indexOfFirst { it.id == clicked.id }.coerceAtLeast(0)
                                 playbackController.playQueue(tracks, idx)
                             },
+                            onArtistClick = if (detail.subtitle != "Apple Music" && detail.subtitle != "Your Library") {
+                                openArtist
+                            } else {
+                                null
+                            },
                         )
+                    }
+                    entry<ArtistDetailRoute> { route ->
+                        var profile by remember(route.artistName) {
+                            mutableStateOf<ArtistProfile?>(null)
+                        }
+                        LaunchedEffect(route.artistName) {
+                            profile = catalogRepository.loadArtistProfile(route.artistName)
+                        }
+                        profile?.let { artist ->
+                            ArtistDetailScreen(
+                                artist = artist,
+                                onBack = {
+                                    if (currentBackStack.size > 1) {
+                                        currentBackStack.removeAt(currentBackStack.lastIndex)
+                                    }
+                                },
+                                onPlayTopSongs = { playbackController.playQueue(artist.topSongs, 0) },
+                                onShuffleTopSongs = {
+                                    playbackController.toggleShuffle()
+                                    playbackController.playQueue(artist.topSongs.shuffled(), 0)
+                                },
+                                onPlaySong = { song ->
+                                    val idx = artist.topSongs.indexOfFirst { it.id == song.id }.coerceAtLeast(0)
+                                    playbackController.playQueue(artist.topSongs, idx)
+                                },
+                                onOpenAlbum = { album ->
+                                    openDetail(
+                                        album.id,
+                                        album.title,
+                                        album.artistName,
+                                        "ALBUM · ${album.releaseYear ?: 2026}",
+                                    )
+                                },
+                            )
+                        }
                     }
                 },
             )
@@ -198,10 +250,17 @@ fun AppleMusicAppShell(
             enter = slideInVertically(initialOffsetY = { it }),
             exit = slideOutVertically(targetOffsetY = { it }),
         ) {
-            NowPlayingSheet(onDismiss = { showNowPlaying = false })
+            NowPlayingSheet(
+                onDismiss = { showNowPlaying = false },
+                onOpenArtist = openArtist,
+            )
         }
 
-        if (showAccount) {
+        AnimatedVisibility(
+            visible = showAccount,
+            enter = slideInVertically(initialOffsetY = { it }),
+            exit = slideOutVertically(targetOffsetY = { it }),
+        ) {
             AccountSheet(
                 onDismiss = { showAccount = false },
                 onLaunchSignIn = onLaunchSignIn,

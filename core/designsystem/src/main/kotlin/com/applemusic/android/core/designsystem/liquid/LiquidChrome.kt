@@ -3,6 +3,8 @@ package com.applemusic.android.core.designsystem.liquid
 import android.os.Build
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
@@ -10,15 +12,20 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -29,21 +36,27 @@ import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -67,37 +80,45 @@ data class LiquidTabItem<T>(
 )
 
 /**
- * Floating iOS 26 Liquid Glass container for navigation chrome only.
- * Respects LocalLiquidGlassAppearance (Clear vs Tinted) matching Apple's Liquid Glass setting.
+ * Floating iOS 26 Liquid Glass container for navigation & transport chrome.
+ * - Uses directional specular rim gradient (luminous top-left / bottom-right edge) instead of a flat border.
+ * - Explicitly provides LocalContentColor so text & icons inside floating glass NEVER render dark-on-dark.
+ * - Respects LocalLiquidGlassAppearance (Clear vs Tinted).
  */
 @Composable
 fun LiquidGlassSurface(
     backdrop: Backdrop,
     modifier: Modifier = Modifier,
     shape: Shape = RoundedCornerShape(28.dp),
-    refractionHeight: Dp = 12.dp,
-    refractionAmount: Dp = 24.dp,
-    blurRadius: Dp = 10.dp,
+    refractionHeight: Dp = 14.dp,
+    refractionAmount: Dp = 26.dp,
+    blurRadius: Dp = 12.dp,
     chromaticAberration: Boolean = true,
+    tintOverride: Color? = null,
+    contentColor: Color = MaterialTheme.colorScheme.onSurface,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val isDark = isSystemInDarkTheme()
     val appearance = LocalLiquidGlassAppearance.current
     val isTinted = appearance == LiquidGlassAppearance.Tinted
 
-    val surfaceTint = when {
-        isDark && isTinted -> Color(0x991C1C1E)
-        isDark -> Color(0x4D1C1C1E)
-        isTinted -> Color(0xB8F2F2F7)
-        else -> Color(0x78FFFFFF)
+    val surfaceTint = tintOverride ?: when {
+        isDark && isTinted -> Color(0xA61A1A1E)
+        isDark -> Color(0x6616161A)
+        isTinted -> Color(0xC4F2F2F7)
+        else -> Color(0x88FFFFFF)
     }
-    val rimHighlight = if (isDark) Color(0x40FFFFFF) else Color(0x88FFFFFF)
-    val outerOutline = if (isDark) Color(0x33000000) else Color(0x1A000000)
+    val specularRim = Brush.linearGradient(
+        colors = if (isDark) {
+            listOf(Color(0x66FFFFFF), Color(0x18FFFFFF), Color(0x45FFFFFF))
+        } else {
+            listOf(Color(0xCCFFFFFF), Color(0x40FFFFFF), Color(0x99FFFFFF))
+        },
+    )
     val effectiveBlur = if (isTinted) blurRadius + 6.dp else blurRadius
 
     val glassModifier = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
         modifier
-            .border(width = 0.5.dp, color = outerOutline, shape = shape)
             .drawBackdrop(
                 backdrop = backdrop,
                 shape = { shape },
@@ -114,16 +135,20 @@ fun LiquidGlassSurface(
                     drawRect(surfaceTint)
                 },
             )
-            .border(width = 0.75.dp, color = rimHighlight, shape = shape)
+            .border(width = 0.85.dp, brush = specularRim, shape = shape)
     } else {
-        val fallbackSurface = if (isDark) Color(0xE81C1C1E) else Color(0xEEF2F2F7)
+        val fallbackSurface = if (isDark) Color(0xEB1C1C1E) else Color(0xF0F2F2F7)
         modifier
             .clip(shape)
             .background(fallbackSurface)
-            .border(width = 0.75.dp, color = rimHighlight, shape = shape)
+            .border(width = 0.85.dp, brush = specularRim, shape = shape)
     }
 
-    Box(modifier = glassModifier, content = content)
+    Box(modifier = glassModifier) {
+        CompositionLocalProvider(LocalContentColor provides contentColor) {
+            content()
+        }
+    }
 }
 
 @Composable
@@ -134,11 +159,15 @@ fun LiquidGlassCircleButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     tint: Color = MaterialTheme.colorScheme.onSurface,
-    size: Dp = 54.dp,
+    tintSurfaceOverride: Color? = null,
+    size: Dp = 44.dp,
+    iconSize: Dp = 20.dp,
 ) {
     LiquidGlassSurface(
         backdrop = backdrop,
         shape = CircleShape,
+        tintOverride = tintSurfaceOverride,
+        contentColor = tint,
         modifier = modifier
             .size(size)
             .clip(CircleShape)
@@ -150,8 +179,120 @@ fun LiquidGlassCircleButton(
             tint = tint,
             modifier = Modifier
                 .align(Alignment.Center)
-                .size(22.dp),
+                .size(iconSize),
         )
+    }
+}
+
+@Composable
+fun LiquidGlassCapsuleButton(
+    backdrop: Backdrop,
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    icon: ImageVector? = null,
+    contentColor: Color = MaterialTheme.colorScheme.primary,
+    tintOverride: Color? = null,
+) {
+    LiquidGlassSurface(
+        backdrop = backdrop,
+        shape = CircleShape,
+        tintOverride = tintOverride,
+        contentColor = contentColor,
+        modifier = modifier
+            .height(48.dp)
+            .clip(CircleShape)
+            .clickable(onClick = onClick),
+    ) {
+        Row(
+            modifier = Modifier
+                .align(Alignment.Center)
+                .padding(horizontal = 18.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center,
+        ) {
+            if (icon != null) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = contentColor,
+                    modifier = Modifier.size(20.dp),
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+            }
+            Text(
+                text = label,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = contentColor,
+                maxLines = 1,
+            )
+        }
+    }
+}
+
+/**
+ * Authentic Apple Music iOS 26 capsule scrubber / volume slider.
+ * Replaces Material 3's vertical-bar slider with a sleek rounded pill bar that expands while scrubbing.
+ */
+@Composable
+fun LiquidGlassSlider(
+    value: Float,
+    onValueChange: (Float) -> Unit,
+    modifier: Modifier = Modifier,
+    activeColor: Color = Color.White,
+    inactiveColor: Color = Color.White.copy(alpha = 0.24f),
+) {
+    var widthPx by remember { mutableIntStateOf(1) }
+    var isDragging by remember { mutableStateOf(false) }
+    val trackHeight by animateDpAsState(
+        targetValue = if (isDragging) 12.dp else 7.dp,
+        animationSpec = spring(dampingRatio = 0.7f, stiffness = 420f),
+        label = "liquidSliderHeight",
+    )
+    val clamped = value.coerceIn(0f, 1f)
+
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(28.dp)
+            .onSizeChanged { widthPx = it.width.coerceAtLeast(1) }
+            .pointerInput(Unit) {
+                detectTapGestures { offset ->
+                    onValueChange((offset.x / widthPx.toFloat()).coerceIn(0f, 1f))
+                }
+            }
+            .pointerInput(Unit) {
+                detectHorizontalDragGestures(
+                    onDragStart = { offset ->
+                        isDragging = true
+                        onValueChange((offset.x / widthPx.toFloat()).coerceIn(0f, 1f))
+                    },
+                    onDragEnd = { isDragging = false },
+                    onDragCancel = { isDragging = false },
+                    onHorizontalDrag = { change, _ ->
+                        change.consume()
+                        onValueChange((change.position.x / widthPx.toFloat()).coerceIn(0f, 1f))
+                    },
+                )
+            },
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(trackHeight)
+                .clip(CircleShape)
+                .background(inactiveColor),
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth(clamped)
+                    .fillMaxHeight()
+                    .clip(CircleShape)
+                    .background(activeColor),
+            )
+        }
     }
 }
 
@@ -194,6 +335,7 @@ fun <T> LiquidBottomDock(
                     tint = MaterialTheme.colorScheme.primary,
                     onClick = onExpandDock,
                     size = 54.dp,
+                    iconSize = 22.dp,
                 )
 
                 LiquidMiniPlayer(
@@ -215,6 +357,7 @@ fun <T> LiquidBottomDock(
                     tint = if (searchSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
                     onClick = { onSelectRoute(searchTab.route) },
                     size = 54.dp,
+                    iconSize = 22.dp,
                 )
             }
         } else {
@@ -275,10 +418,10 @@ fun <T> LiquidBottomTabBar(
                     val tint = if (selected) {
                         MaterialTheme.colorScheme.primary
                     } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
+                        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.78f)
                     }
                     val pillBg = if (selected) {
-                        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.09f)
+                        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
                     } else {
                         Color.Transparent
                     }
@@ -318,6 +461,7 @@ fun <T> LiquidBottomTabBar(
             tint = if (searchSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
             onClick = { onSelectRoute(searchTab.route) },
             size = 54.dp,
+            iconSize = 22.dp,
         )
     }
 }
@@ -337,10 +481,11 @@ fun LiquidMiniPlayer(
     val isPlaying = snapshot.status == PlaybackStatus.Playing
     var dragAccumulated by remember { mutableFloatStateOf(0f) }
 
-    val shape = if (compact) CircleShape else RoundedCornerShape(20.dp)
+    val shape = if (compact) CircleShape else RoundedCornerShape(22.dp)
     LiquidGlassSurface(
         backdrop = backdrop,
         shape = shape,
+        contentColor = MaterialTheme.colorScheme.onSurface,
         modifier = modifier
             .fillMaxWidth()
             .clip(shape)
@@ -384,13 +529,14 @@ fun LiquidMiniPlayer(
                 Text(
                     text = song?.title ?: "Not Playing",
                     style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
                     text = song?.artistName ?: "Apple Music",
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -400,6 +546,7 @@ fun LiquidMiniPlayer(
                 Icon(
                     imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
                     contentDescription = if (isPlaying) "Pause" else "Play",
+                    tint = MaterialTheme.colorScheme.onSurface,
                 )
             }
 
@@ -408,6 +555,7 @@ fun LiquidMiniPlayer(
                     Icon(
                         imageVector = Icons.Rounded.SkipNext,
                         contentDescription = "Next",
+                        tint = MaterialTheme.colorScheme.onSurface,
                     )
                 }
             }
@@ -430,7 +578,7 @@ fun AudioQualityBadge(
     Surface(
         modifier = modifier,
         shape = RoundedCornerShape(6.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f),
+        color = Color.White.copy(alpha = 0.14f),
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
@@ -441,12 +589,12 @@ fun AudioQualityBadge(
                 imageVector = Icons.Rounded.GraphicEq,
                 contentDescription = null,
                 modifier = Modifier.size(12.dp),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                tint = Color.White.copy(alpha = 0.85f),
             )
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = Color.White.copy(alpha = 0.88f),
             )
         }
     }

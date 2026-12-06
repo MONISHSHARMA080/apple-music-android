@@ -1,6 +1,7 @@
 package com.applemusic.android.core.data
 
 import com.applemusic.android.core.model.Album
+import com.applemusic.android.core.model.ArtistProfile
 import com.applemusic.android.core.model.Playlist
 import com.applemusic.android.core.model.RadioStation
 import com.applemusic.android.core.model.Song
@@ -81,6 +82,38 @@ class DefaultMusicCatalogRepository @Inject constructor(
                 durationMs = base.durationMs + idx * 4_000L,
             )
         }
+    }
+
+    override suspend fun loadArtistProfile(artistName: String): ArtistProfile {
+        val normalized = artistName.ifBlank { "Luna & The Waves" }
+        val remote = runCatching { apiClient.searchCatalog(term = normalized, limit = 10) }.getOrNull()
+        val remoteSongs = remote?.results?.songs?.data?.mapNotNull { it.toDomain() }.orEmpty()
+        val remoteAlbums = remote?.results?.albums?.data?.mapNotNull { it.toDomain() }.orEmpty()
+
+        val albums = remoteAlbums.ifEmpty {
+            SampleCatalog.albums.mapIndexed { idx, album ->
+                if (idx == 0) album.copy(artistName = normalized) else album
+            }
+        }
+        val topSongs = remoteSongs.ifEmpty {
+            SampleCatalog.songs.mapIndexed { idx, song ->
+                song.copy(
+                    id = "artist-${normalized.hashCode()}-$idx",
+                    artistName = normalized,
+                )
+            }
+        }
+
+        return ArtistProfile(
+            id = "artist-${normalized.lowercase().replace(" ", "-")}",
+            name = normalized,
+            genre = "Electronic · Spatial Audio",
+            bio = "$normalized blends atmospheric synth textures, intimate vocals, and studio-grade Dolby Atmos production crafted for immersive listening.",
+            artwork = albums.firstOrNull()?.artwork,
+            latestRelease = albums.firstOrNull(),
+            topSongs = topSongs,
+            albums = albums,
+        )
     }
 
     override suspend fun search(query: String): SearchResults {
