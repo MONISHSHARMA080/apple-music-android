@@ -72,6 +72,10 @@ class NowPlayingViewModel @Inject constructor(
     fun skipToNext() = playbackController.skipToNext()
     fun skipToPrevious() = playbackController.skipToPrevious()
     fun seekTo(positionMs: Long) = playbackController.seekTo(positionMs)
+    fun toggleShuffle() = playbackController.toggleShuffle()
+    fun cycleRepeatMode() = playbackController.cycleRepeatMode()
+    fun toggleAutoMix() = playbackController.toggleAutoMix()
+    fun setVolume(volume: Float) = playbackController.setVolume(volume)
     fun playFromQueue(song: Song) = playbackController.playSong(song)
 }
 

@@ -11,13 +11,24 @@ import androidx.navigation3.runtime.NavKey
 import kotlinx.serialization.Serializable
 
 @Serializable
-sealed interface AppleMusicTab : NavKey {
+sealed interface AppleMusicDestination : NavKey
+
+@Serializable
+sealed interface AppleMusicTab : AppleMusicDestination {
     @Serializable data object Home : AppleMusicTab
     @Serializable data object New : AppleMusicTab
     @Serializable data object Radio : AppleMusicTab
     @Serializable data object Library : AppleMusicTab
     @Serializable data object Search : AppleMusicTab
 }
+
+@Serializable
+data class MediaDetailRoute(
+    val id: String,
+    val title: String,
+    val subtitle: String,
+    val metadata: String,
+) : AppleMusicDestination
 
 data class TopLevelDestination(
     val route: AppleMusicTab,
