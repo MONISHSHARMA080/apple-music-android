@@ -10,9 +10,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.navigation3.runtime.NavKey
 import kotlinx.serialization.Serializable
 
-/**
- * Mirrors Apple Music on iOS 26 (5 primary tabs: Home, New, Radio, Library, Search).
- */
 @Serializable
 sealed interface AppleMusicTab : NavKey {
     @Serializable data object Home : AppleMusicTab
@@ -28,10 +25,15 @@ data class TopLevelDestination(
     val icon: ImageVector,
 )
 
-val AppleMusicTopLevelDestinations = listOf(
+val AppleMusicPrimaryDestinations = listOf(
     TopLevelDestination(AppleMusicTab.Home, "Home", Icons.Rounded.Home),
     TopLevelDestination(AppleMusicTab.New, "New", Icons.Rounded.GridView),
     TopLevelDestination(AppleMusicTab.Radio, "Radio", Icons.Rounded.Radio),
     TopLevelDestination(AppleMusicTab.Library, "Library", Icons.Rounded.LibraryMusic),
-    TopLevelDestination(AppleMusicTab.Search, "Search", Icons.Rounded.Search),
+)
+
+val AppleMusicSearchDestination = TopLevelDestination(
+    route = AppleMusicTab.Search,
+    label = "Search",
+    icon = Icons.Rounded.Search,
 )
