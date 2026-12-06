@@ -100,6 +100,18 @@ data class RadioStation(
     val artwork: Artwork? = null,
 )
 
+@Serializable
+data class ArtistProfile(
+    val id: String,
+    val name: String,
+    val genre: String,
+    val bio: String,
+    val artwork: Artwork? = null,
+    val latestRelease: Album? = null,
+    val topSongs: List<Song> = emptyList(),
+    val albums: List<Album> = emptyList(),
+)
+
 data class PlaybackSnapshot(
     val currentSong: Song? = null,
     val queue: List<Song> = emptyList(),

@@ -1,6 +1,7 @@
 package com.applemusic.android.core.data
 
 import com.applemusic.android.core.model.Album
+import com.applemusic.android.core.model.ArtistProfile
 import com.applemusic.android.core.model.Playlist
 import com.applemusic.android.core.model.RadioStation
 import com.applemusic.android.core.model.Song
@@ -34,6 +35,7 @@ interface MusicCatalogRepository {
         collectionTitle: String,
         collectionArtist: String,
     ): List<Song>
+    suspend fun loadArtistProfile(artistName: String): ArtistProfile
     suspend fun search(query: String): SearchResults
     suspend fun searchLibrary(query: String): SearchResults
 }
