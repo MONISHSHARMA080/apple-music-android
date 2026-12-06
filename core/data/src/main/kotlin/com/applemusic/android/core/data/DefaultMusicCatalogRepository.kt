@@ -96,20 +96,29 @@ class DefaultMusicCatalogRepository @Inject constructor(
             )
         }
 
-        return SearchResults(
-            songs = SampleCatalog.songs.filter {
-                it.title.contains(trimmed, ignoreCase = true) ||
-                    it.artistName.contains(trimmed, ignoreCase = true)
-            },
-            albums = SampleCatalog.albums.filter {
-                it.title.contains(trimmed, ignoreCase = true) ||
-                    it.artistName.contains(trimmed, ignoreCase = true)
-            },
-            playlists = SampleCatalog.topPicks.filter {
-                it.name.contains(trimmed, ignoreCase = true)
-            },
-        )
+        return searchLocalCatalog(trimmed)
     }
+
+    override suspend fun searchLibrary(query: String): SearchResults {
+        val trimmed = query.trim()
+        if (trimmed.isEmpty()) return SearchResults(emptyList(), emptyList(), emptyList())
+        return searchLocalCatalog(trimmed)
+    }
+
+    private fun searchLocalCatalog(trimmed: String): SearchResults = SearchResults(
+        songs = SampleCatalog.songs.filter {
+            it.title.contains(trimmed, ignoreCase = true) ||
+                it.artistName.contains(trimmed, ignoreCase = true) ||
+                it.albumName.contains(trimmed, ignoreCase = true)
+        },
+        albums = SampleCatalog.albums.filter {
+            it.title.contains(trimmed, ignoreCase = true) ||
+                it.artistName.contains(trimmed, ignoreCase = true)
+        },
+        playlists = (SampleCatalog.topPicks + SampleCatalog.madeForYou).filter {
+            it.name.contains(trimmed, ignoreCase = true)
+        },
+    )
 }
 
 private object SampleCatalog {

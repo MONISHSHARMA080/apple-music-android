@@ -4,12 +4,14 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
@@ -18,7 +20,9 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -26,11 +30,9 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -43,11 +45,6 @@ import com.applemusic.android.core.designsystem.components.MediaSquareCard
 import com.applemusic.android.core.designsystem.components.SectionHeader
 import com.applemusic.android.core.designsystem.components.SongListRow
 import com.applemusic.android.core.designsystem.components.artworkBrushFor
-
-private enum class SearchScope(val label: String) {
-    AppleMusic("Apple Music"),
-    Library("Your Library"),
-}
 
 private val BrowseCategories = listOf(
     "Spatial Audio",
@@ -66,7 +63,6 @@ fun SearchScreen(
     viewModel: SearchViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    var scope by remember { mutableStateOf(SearchScope.AppleMusic) }
 
     LazyVerticalGrid(
         columns = GridCells.Fixed(2),
@@ -106,7 +102,6 @@ fun SearchScreen(
             )
         }
 
-        // Apple Music / Your Library segmented scope bar
         item(span = { GridItemSpan(maxLineSpan) }) {
             Surface(
                 shape = RoundedCornerShape(12.dp),
@@ -118,7 +113,7 @@ fun SearchScreen(
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     SearchScope.entries.forEach { option ->
-                        val selected = scope == option
+                        val selected = state.scope == option
                         Surface(
                             shape = RoundedCornerShape(9.dp),
                             color = if (selected) {
@@ -129,7 +124,7 @@ fun SearchScreen(
                             modifier = Modifier
                                 .weight(1f)
                                 .clip(RoundedCornerShape(9.dp))
-                                .clickable { scope = option },
+                                .clickable { viewModel.onScopeSelected(option) },
                         ) {
                             Box(
                                 modifier = Modifier.padding(vertical = 8.dp),
@@ -153,6 +148,44 @@ fun SearchScreen(
         }
 
         if (state.query.isBlank()) {
+            if (state.recentSearches.isNotEmpty()) {
+                item(span = { GridItemSpan(maxLineSpan) }) {
+                    Column {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(text = "Recently Searched", style = MaterialTheme.typography.titleMedium)
+                            TextButton(onClick = viewModel::clearRecentSearches) {
+                                Text("Clear", color = MaterialTheme.colorScheme.primary)
+                            }
+                        }
+                        state.recentSearches.forEachIndexed { index, term ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { viewModel.onQueryChanged(term) }
+                                    .padding(vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.History,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                                Text(text = term, style = MaterialTheme.typography.bodyMedium)
+                            }
+                            if (index < state.recentSearches.lastIndex) {
+                                HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f))
+                            }
+                        }
+                    }
+                }
+            }
+
             item(span = { GridItemSpan(maxLineSpan) }) {
                 SectionHeader(title = "Browse Categories", showChevron = false)
             }
@@ -214,7 +247,7 @@ fun SearchScreen(
             if (!hasResults && !state.isSearching) {
                 item(span = { GridItemSpan(maxLineSpan) }) {
                     Text(
-                        text = "No results for \"${state.query}\" in ${scope.label}",
+                        text = "No results for \"${state.query}\" in ${state.scope.label}",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

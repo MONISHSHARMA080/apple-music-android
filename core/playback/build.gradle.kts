@@ -35,7 +35,10 @@ android {
 dependencies {
     implementation(project(":core:model"))
     implementation(project(":core:auth"))
+    implementation(libs.androidx.media3.common)
+    implementation(libs.androidx.media3.session)
     implementation(libs.kotlinx.coroutines.core)
+    implementation(libs.kotlinx.coroutines.android)
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)
 
