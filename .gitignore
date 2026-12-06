@@ -15,11 +15,8 @@ captures/
 *.ap_
 *.dex
 
-# Signing & Secrets
+# Signing & Secrets (never commit keys or tokens)
 *.keystore
 *.jks
 *.p8
 secrets.properties
-
-# Proprietary Apple MusicKit SDK binaries (place locally per libs/README.md)
-**/libs/*.aar

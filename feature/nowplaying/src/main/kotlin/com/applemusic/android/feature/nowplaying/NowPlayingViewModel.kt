@@ -4,21 +4,26 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.applemusic.android.core.auth.MusicAuthRepository
 import com.applemusic.android.core.auth.MusicAuthState
+import com.applemusic.android.core.data.MusicCatalogRepository
 import com.applemusic.android.core.data.UserPreferencesRepository
 import com.applemusic.android.core.model.AudioQuality
 import com.applemusic.android.core.model.AutoMixEffectStyle
 import com.applemusic.android.core.model.LiquidGlassConfig
+import com.applemusic.android.core.model.LyricLine
 import com.applemusic.android.core.model.PlaybackSnapshot
 import com.applemusic.android.core.model.Song
 import com.applemusic.android.core.model.UiThemeStyle
 import com.applemusic.android.core.playback.PlaybackController
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -28,16 +33,11 @@ enum class NowPlayingOverlayMode {
     UpNext,
 }
 
-data class LyricLine(
-    val timestampMs: Long,
-    val text: String,
-    val pronunciation: String,
-    val translation: String,
-)
-
+@OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class NowPlayingViewModel @Inject constructor(
     private val playbackController: PlaybackController,
+    private val catalogRepository: MusicCatalogRepository,
     private val preferencesRepository: UserPreferencesRepository,
 ) : ViewModel() {
 
@@ -51,6 +51,18 @@ class NowPlayingViewModel @Inject constructor(
             initialValue = playbackController.snapshot.value.queue,
         )
 
+    val lyrics: StateFlow<List<LyricLine>> = playbackController.snapshot
+        .map { it.currentSong?.id.orEmpty() }
+        .distinctUntilChanged()
+        .mapLatest { songId ->
+            if (songId.isBlank()) emptyList() else catalogRepository.loadSongLyrics(songId)
+        }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = emptyList(),
+        )
+
     val favoriteIds: StateFlow<Set<String>> = preferencesRepository.favoriteIds
         .stateIn(
             scope = viewModelScope,
@@ -60,15 +72,6 @@ class NowPlayingViewModel @Inject constructor(
 
     private val _overlayMode = MutableStateFlow(NowPlayingOverlayMode.Artwork)
     val overlayMode: StateFlow<NowPlayingOverlayMode> = _overlayMode.asStateFlow()
-
-    val sampleLyrics: List<LyricLine> = listOf(
-        LyricLine(0L, "Refracting light across the midnight glass", "ri-FRAK-ting lyt uh-KROS thuh MID-nyt glas", "Bending light over the midnight skyline"),
-        LyricLine(24_000L, "Every frequency echoes in spatial sound", "EV-ree FREE-kwen-see EK-ohz in SPAY-shul sownd", "Every tone resonates in 360-degree space"),
-        LyricLine(48_000L, "City silhouettes dissolve into the bassline", "SIT-ee sil-oo-ETS dih-ZOLV in-too thuh BAYS-lyn", "The skyline fades into the rhythm"),
-        LyricLine(76_000L, "Hold the rhythm while the horizon glows", "hohld thuh RITH-um wyl thuh huh-RY-zun glohz", "Stay in tempo as the horizon shines"),
-        LyricLine(108_000L, "Lossless clarity in every quiet breath", "LOS-les KLAIR-ih-tee in EV-ree KWY-et breth", "Pure studio detail in every whisper"),
-        LyricLine(142_000L, "Drift into the afterglow until dawn", "drift IN-too thuh AF-ter-gloh un-TIL dawn", "Float into the morning light"),
-    )
 
     fun toggleMode(target: NowPlayingOverlayMode) {
         _overlayMode.value = if (_overlayMode.value == target) {
@@ -80,7 +83,9 @@ class NowPlayingViewModel @Inject constructor(
 
     fun toggleFavorite(songId: String) {
         viewModelScope.launch {
+            val willFavorite = songId !in favoriteIds.value
             preferencesRepository.toggleFavorite(songId)
+            catalogRepository.syncFavoriteRating(songId, willFavorite)
         }
     }
 

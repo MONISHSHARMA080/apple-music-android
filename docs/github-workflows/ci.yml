@@ -1,0 +1,66 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+    paths-ignore:
+      - '**/*.md'
+  push:
+    branches: [main]
+    paths-ignore:
+      - '**/*.md'
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    name: Build, Lint & Unit Tests (Production MusicKit)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Accept Android SDK Licenses
+        run: |
+          SDKMANAGER="$(command -v sdkmanager || echo "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager")"
+          if [ -x "$SDKMANAGER" ]; then
+            yes | "$SDKMANAGER" --licenses > /dev/null 2>&1 || true
+          fi
+
+      - name: Decode Apple MusicKit AARs from Secrets (if not committed in private repo)
+        run: |
+          mkdir -p core/auth/libs core/playback/libs
+          if [ ! -f core/auth/libs/MusicKitAuth-release-1.1.5.aar ] && [ -n "${{ secrets.MUSICKIT_AUTH_AAR_BASE64 }}" ]; then
+            echo "${{ secrets.MUSICKIT_AUTH_AAR_BASE64 }}" | base64 --decode > core/auth/libs/MusicKitAuth-release-1.1.5.aar
+          fi
+          if [ ! -f core/playback/libs/MediaPlayback-release-1.1.4.aar ] && [ -n "${{ secrets.MEDIA_PLAYBACK_AAR_BASE64 }}" ]; then
+            echo "${{ secrets.MEDIA_PLAYBACK_AAR_BASE64 }}" | base64 --decode > core/playback/libs/MediaPlayback-release-1.1.4.aar
+          fi
+
+      - name: Build, Test & Lint
+        env:
+          APPLE_MUSIC_DEVELOPER_TOKEN: ${{ secrets.APPLE_MUSIC_DEVELOPER_TOKEN }}
+        run: |
+          chmod +x gradlew
+          ./gradlew :app:assembleDebug :app:assembleRelease testDebugUnitTest lintDebug --stacktrace
+
+      - name: Upload Lint Report
+        if: always() && hashFiles('**/build/reports/lint-results-*.html') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: lint-reports
+          path: '**/build/reports/lint-results-*.html'
+          retention-days: 7

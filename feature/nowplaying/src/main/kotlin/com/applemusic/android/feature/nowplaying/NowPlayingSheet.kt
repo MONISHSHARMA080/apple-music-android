@@ -62,6 +62,7 @@ fun NowPlayingSheet(
     val snapshot by viewModel.playbackSnapshot.collectAsStateWithLifecycle()
     val overlayMode by viewModel.overlayMode.collectAsStateWithLifecycle()
     val upNext by viewModel.upNext.collectAsStateWithLifecycle()
+    val lyrics by viewModel.lyrics.collectAsStateWithLifecycle()
     val favoriteIds by viewModel.favoriteIds.collectAsStateWithLifecycle()
     val reduceMotion = LocalLiquidGlassConfig.current.reduceMotion
 
@@ -204,7 +205,7 @@ fun NowPlayingSheet(
                     } else {
                         NowPlayingLyricsPane(
                             backdrop = backdrop,
-                            lyrics = viewModel.sampleLyrics,
+                            lyrics = lyrics,
                             positionMs = snapshot.positionMs,
                             showTranslation = showTranslation,
                             showPronunciation = showPronunciation,
@@ -277,7 +278,7 @@ fun NowPlayingSheet(
                         NowPlayingOverlayMode.Lyrics -> {
                             NowPlayingLyricsPane(
                                 backdrop = backdrop,
-                                lyrics = viewModel.sampleLyrics,
+                                lyrics = lyrics,
                                 positionMs = snapshot.positionMs,
                                 showTranslation = showTranslation,
                                 showPronunciation = showPronunciation,

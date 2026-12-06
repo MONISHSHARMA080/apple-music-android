@@ -1,6 +1,6 @@
-# Apple Music for Android (Liquid Glass)
+# Apple Music for Android (iOS 27 Liquid Glass)
 
-Native Android Apple Music client inspired by **iOS 26 Apple Music** with authentic **Liquid Glass** lensing/refraction via [`Kyant0/AndroidLiquidGlass` (`backdrop`)](https://github.com/Kyant0/AndroidLiquidGlass), powered by **Apple MusicKit Android SDK 1.1.4**, **Ktor 3**, **Jetpack Compose**, and **Navigation 3**.
+Native Android Apple Music client built for **iOS 27 Liquid Glass** parity via [`Kyant0/AndroidLiquidGlass` (`backdrop`)](https://github.com/Kyant0/AndroidLiquidGlass), powered by **Apple MusicKit Android SDK 1.1.4**, **Ktor 3.6.2**, **Media3 1.11.1**, **Jetpack Compose**, and **Navigation 3**.
 
 ## Architecture
 
@@ -8,18 +8,27 @@ Multi-module Clean Architecture with strict Unidirectional Data Flow (UDF):
 
 ```
 :app                  → MainActivity, Navigation 3 5-tab Apple Music shell, Hilt root
-:core:model           → Pure Kotlin domain models (Song, Album, Playlist, PlaybackSnapshot, UiThemeStyle)
-:core:designsystem    → iOS 26 Liquid Glass components (Kyant0 Backdrop 2.0.2), Apple Music tokens
-:core:network         → Ktor 3.5.1 Apple Music REST API v1 client (for non-SDK endpoints)
-:core:auth            → MusicKitAuth 1.1.5 wrapper + Mock flavor implementation
-:core:playback        → MediaPlayback 1.1.4 wrapper + reactive StateFlow bridge
-:core:data            → Repositories + DataStore preferences (no analytics in v1)
+:core:model           → Pure Kotlin domain models (Song, Album, Playlist, LyricLine, LiquidGlassConfig)
+:core:designsystem    → iOS 27 Liquid Glass components (Kyant0 Backdrop 2.0.2), Apple Music tokens
+:core:network         → Ktor 3.6.2 Apple Music REST API v1 client (storefront, catalog, library, lyrics, ratings)
+:core:auth            → MusicKitAuth 1.1.5 production repository + TokenProvider
+:core:playback        → MediaPlayback 1.1.4 controller + Media3 MediaSessionService
+:core:data            → Repositories, TTML lyrics parser & DataStore preferences (no analytics in v1)
 ```
 
-## Build Flavors
+## Production Setup (Single MusicKit Build)
 
-- **`mock`** — Compiles and runs out of the box without proprietary Apple `.aar` binaries (ideal for UI/Liquid Glass iteration and CI).
-- **`musickit`** — Uses local `MusicKitAuth-release-1.1.5.aar` and `MediaPlayback-release-1.1.4.aar` (see [`libs/README.md`](libs/README.md)).
+1. Place Apple's two MusicKit Android `.aar` files in:
+   - `core/auth/libs/MusicKitAuth-release-1.1.5.aar`
+   - `core/playback/libs/MediaPlayback-release-1.1.4.aar`
+2. Add your signed Apple Music Developer Token (ES256 JWT) to `local.properties` (never commit `local.properties`):
+   ```properties
+   APPLE_MUSIC_DEVELOPER_TOKEN=eyJhbGciOiJFUzI1NiIs...
+   ```
+3. Build and install on a physical Android device:
+   ```bash
+   ./gradlew :app:installDebug
+   ```
 
 ## Quality & AI Agent Rules
 

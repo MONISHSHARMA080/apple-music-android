@@ -2,6 +2,7 @@ package com.applemusic.android.feature.nowplaying
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -31,6 +32,7 @@ import androidx.compose.ui.unit.dp
 import com.applemusic.android.core.designsystem.components.SongListRow
 import com.applemusic.android.core.designsystem.liquid.LiquidGlassCircleButton
 import com.applemusic.android.core.designsystem.liquid.LiquidGlassSurface
+import com.applemusic.android.core.model.LyricLine
 import com.applemusic.android.core.model.RepeatMode
 import com.applemusic.android.core.model.Song
 import com.kyant.backdrop.Backdrop
@@ -68,32 +70,47 @@ internal fun NowPlayingLyricsPane(
                 onClick = onToggleTranslation,
             )
         }
-        LazyColumn(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(20.dp),
-        ) {
-            items(lyrics, key = { it.timestampMs }) { line ->
-                val isActive = positionMs >= line.timestampMs
-                Column(modifier = Modifier.clickable { onSeekTo(line.timestampMs) }) {
-                    Text(
-                        text = line.text,
-                        style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = if (isActive) Color.White else Color.White.copy(alpha = 0.36f),
-                    )
-                    if (showPronunciation) {
+        if (lyrics.isEmpty()) {
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth(),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = "Lyrics aren't available for this track yet.",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = Color.White.copy(alpha = 0.65f),
+                )
+            }
+        } else {
+            LazyColumn(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(20.dp),
+            ) {
+                items(lyrics, key = { it.timestampMs }) { line ->
+                    val isActive = positionMs >= line.timestampMs
+                    Column(modifier = Modifier.clickable { onSeekTo(line.timestampMs) }) {
                         Text(
-                            text = line.pronunciation,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = Color.White.copy(alpha = 0.72f),
+                            text = line.text,
+                            style = MaterialTheme.typography.headlineSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = if (isActive) Color.White else Color.White.copy(alpha = 0.36f),
                         )
-                    }
-                    if (showTranslation) {
-                        Text(
-                            text = line.translation,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.92f),
-                        )
+                        if (showPronunciation && !line.pronunciation.isNullOrBlank()) {
+                            Text(
+                                text = line.pronunciation.orEmpty(),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = Color.White.copy(alpha = 0.72f),
+                            )
+                        }
+                        if (showTranslation && !line.translation.isNullOrBlank()) {
+                            Text(
+                                text = line.translation.orEmpty(),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.92f),
+                            )
+                        }
                     }
                 }
             }
