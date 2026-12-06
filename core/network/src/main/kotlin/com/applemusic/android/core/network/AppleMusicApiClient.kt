@@ -1,28 +1,30 @@
 package com.applemusic.android.core.network
 
+import com.applemusic.android.core.network.dto.ChartsResponseDto
+import com.applemusic.android.core.network.dto.PlaylistDto
+import com.applemusic.android.core.network.dto.ResourceListDto
+import com.applemusic.android.core.network.dto.SearchResponseDto
+import com.applemusic.android.core.network.dto.StationDto
 import io.ktor.client.HttpClient
+import io.ktor.client.call.body
 import io.ktor.client.engine.okhttp.OkHttp
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.client.plugins.defaultRequest
+import io.ktor.client.request.HttpRequestBuilder
 import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.parameter
-import io.ktor.client.statement.HttpResponse
 import io.ktor.http.HttpHeaders
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.serialization.json.Json
 
-/**
- * Provides Apple Music API authentication headers without coupling :core:network to :core:auth.
- */
 interface AppleMusicTokenSource {
     suspend fun developerToken(): String?
     suspend fun musicUserToken(): String?
 }
 
 /**
- * Ktor 3 REST client for Apple Music API v1 endpoints not shipped by the Android MusicKit SDK
- * (Home recommendations, Catalog search/charts, Library playlists/albums, Radio stations).
+ * Ktor 3 REST client for Apple Music API v1 endpoints not shipped by the Android MusicKit SDK.
  */
 class AppleMusicApiClient(
     private val tokenSource: AppleMusicTokenSource,
@@ -42,51 +44,52 @@ class AppleMusicApiClient(
     }
 
     suspend fun searchCatalog(
-        storefront: String,
+        storefront: String = DEFAULT_STOREFRONT,
         term: String,
-        types: String = "songs,albums,playlists,artists",
+        types: String = "songs,albums,playlists",
         limit: Int = 20,
-    ): HttpResponse = authorizedGet("catalog/$storefront/search") {
+    ): SearchResponseDto = authorizedGet("catalog/$storefront/search") {
         parameter("term", term)
         parameter("types", types)
         parameter("limit", limit)
-    }
+    }.body()
 
     suspend fun getCharts(
-        storefront: String,
+        storefront: String = DEFAULT_STOREFRONT,
         types: String = "songs,albums,playlists",
         limit: Int = 20,
-    ): HttpResponse = authorizedGet("catalog/$storefront/charts") {
+    ): ChartsResponseDto = authorizedGet("catalog/$storefront/charts") {
         parameter("types", types)
         parameter("limit", limit)
-    }
+    }.body()
 
-    suspend fun getRecommendations(limit: Int = 10): HttpResponse =
-        authorizedGet("me/recommendations") {
-            parameter("limit", limit)
-        }
+    suspend fun getLibraryPlaylists(
+        limit: Int = 25,
+        offset: Int = 0,
+    ): ResourceListDto<PlaylistDto> = authorizedGet("me/library/playlists") {
+        parameter("limit", limit)
+        parameter("offset", offset)
+    }.body()
 
-    suspend fun getLibraryPlaylists(limit: Int = 25, offset: Int = 0): HttpResponse =
-        authorizedGet("me/library/playlists") {
-            parameter("limit", limit)
-            parameter("offset", offset)
-        }
+    suspend fun getLiveRadioStations(
+        storefront: String = DEFAULT_STOREFRONT,
+    ): ResourceListDto<StationDto> = authorizedGet("catalog/$storefront/stations") {
+        parameter("filter[featured]", "apple-music-live-radio")
+    }.body()
 
     private suspend fun authorizedGet(
         path: String,
-        block: io.ktor.client.request.HttpRequestBuilder.() -> Unit = {},
-    ): HttpResponse {
+        block: HttpRequestBuilder.() -> Unit = {},
+    ) = httpClient.get(path) {
         val devToken = tokenSource.developerToken()
         val userToken = tokenSource.musicUserToken()
-        return httpClient.get(path) {
-            if (!devToken.isNullOrBlank()) {
-                header(HttpHeaders.Authorization, "Bearer $devToken")
-            }
-            if (!userToken.isNullOrBlank()) {
-                header(HEADER_MUSIC_USER_TOKEN, userToken)
-            }
-            block()
+        if (!devToken.isNullOrBlank()) {
+            header(HttpHeaders.Authorization, "Bearer $devToken")
         }
+        if (!userToken.isNullOrBlank()) {
+            header(HEADER_MUSIC_USER_TOKEN, userToken)
+        }
+        block()
     }
 
     fun close() = httpClient.close()
@@ -94,5 +97,6 @@ class AppleMusicApiClient(
     companion object {
         private const val BASE_URL = "https://api.music.apple.com/v1/"
         private const val HEADER_MUSIC_USER_TOKEN = "Music-User-Token"
+        private const val DEFAULT_STOREFRONT = "us"
     }
 }

@@ -1,0 +1,33 @@
+package com.applemusic.android.core.data
+
+import com.applemusic.android.core.model.Album
+import com.applemusic.android.core.model.Playlist
+import com.applemusic.android.core.model.RadioStation
+import com.applemusic.android.core.model.Song
+
+data class HomeFeed(
+    val topPicks: List<Playlist>,
+    val recentlyPlayed: List<Album>,
+    val madeForYou: List<Playlist>,
+)
+
+data class NewTabFeed(
+    val featuredAlbums: List<Album>,
+    val topSongs: List<Song>,
+    val curatedPlaylists: List<Playlist>,
+)
+
+data class SearchResults(
+    val songs: List<Song>,
+    val albums: List<Album>,
+    val playlists: List<Playlist>,
+)
+
+interface MusicCatalogRepository {
+    suspend fun loadHomeFeed(): HomeFeed
+    suspend fun loadNewTabFeed(): NewTabFeed
+    suspend fun loadRadioStations(): List<RadioStation>
+    suspend fun loadLibraryPlaylists(): List<Playlist>
+    suspend fun loadLibraryAlbums(): List<Album>
+    suspend fun search(query: String): SearchResults
+}
