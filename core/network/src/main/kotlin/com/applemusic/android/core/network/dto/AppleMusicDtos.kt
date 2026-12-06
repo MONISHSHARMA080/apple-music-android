@@ -1,11 +1,18 @@
 package com.applemusic.android.core.network.dto
 
 import com.applemusic.android.core.model.Album
+import com.applemusic.android.core.model.ArtistProfile
 import com.applemusic.android.core.model.Artwork
 import com.applemusic.android.core.model.Playlist
 import com.applemusic.android.core.model.RadioStation
 import com.applemusic.android.core.model.Song
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+
+@Serializable
+data class StorefrontDto(
+    val id: String,
+)
 
 @Serializable
 data class ArtworkDto(
@@ -57,7 +64,7 @@ data class SongDto(
 @Serializable
 data class AlbumAttributesDto(
     val name: String,
-    val artistName: String,
+    val artistName: String = "",
     val releaseDate: String? = null,
     val trackCount: Int = 0,
     val artwork: ArtworkDto? = null,
@@ -76,6 +83,31 @@ data class AlbumDto(
             artistName = attrs.artistName,
             releaseYear = attrs.releaseDate?.take(4)?.toIntOrNull(),
             trackCount = attrs.trackCount,
+            artwork = attrs.artwork?.toDomain(),
+        )
+    }
+}
+
+@Serializable
+data class ArtistAttributesDto(
+    val name: String,
+    val genreNames: List<String> = emptyList(),
+    val editorialNotes: EditorialNotesDto? = null,
+    val artwork: ArtworkDto? = null,
+)
+
+@Serializable
+data class ArtistDto(
+    val id: String,
+    val attributes: ArtistAttributesDto? = null,
+) {
+    fun toDomain(): ArtistProfile? {
+        val attrs = attributes ?: return null
+        return ArtistProfile(
+            id = id,
+            name = attrs.name,
+            genre = attrs.genreNames.joinToString(" · ").ifBlank { "Apple Music" },
+            bio = attrs.editorialNotes?.standard ?: attrs.editorialNotes?.short.orEmpty(),
             artwork = attrs.artwork?.toDomain(),
         )
     }
@@ -138,6 +170,28 @@ data class StationDto(
 }
 
 @Serializable
+data class LyricsAttributesDto(
+    val ttml: String = "",
+)
+
+@Serializable
+data class LyricsDto(
+    val id: String = "",
+    val attributes: LyricsAttributesDto? = null,
+)
+
+@Serializable
+data class RatingAttributesDto(
+    val value: Int,
+)
+
+@Serializable
+data class RatingRequestDto(
+    val type: String = "ratings",
+    val attributes: RatingAttributesDto,
+)
+
+@Serializable
 data class ResourceListDto<T>(
     val data: List<T> = emptyList(),
 )
@@ -147,11 +201,24 @@ data class SearchResultsContainerDto(
     val songs: ResourceListDto<SongDto>? = null,
     val albums: ResourceListDto<AlbumDto>? = null,
     val playlists: ResourceListDto<PlaylistDto>? = null,
+    val artists: ResourceListDto<ArtistDto>? = null,
 )
 
 @Serializable
 data class SearchResponseDto(
     val results: SearchResultsContainerDto = SearchResultsContainerDto(),
+)
+
+@Serializable
+data class LibrarySearchResultsDto(
+    @SerialName("library-songs") val songs: ResourceListDto<SongDto>? = null,
+    @SerialName("library-albums") val albums: ResourceListDto<AlbumDto>? = null,
+    @SerialName("library-playlists") val playlists: ResourceListDto<PlaylistDto>? = null,
+)
+
+@Serializable
+data class LibrarySearchResponseDto(
+    val results: LibrarySearchResultsDto = LibrarySearchResultsDto(),
 )
 
 @Serializable

@@ -3,6 +3,7 @@ package com.applemusic.android.core.data
 import com.applemusic.android.core.model.Album
 import com.applemusic.android.core.model.ArtistProfile
 import com.applemusic.android.core.model.ConcertEvent
+import com.applemusic.android.core.model.LyricLine
 import com.applemusic.android.core.model.Playlist
 import com.applemusic.android.core.model.PlaylistDraft
 import com.applemusic.android.core.model.RadioStation
@@ -40,7 +41,10 @@ interface MusicCatalogRepository {
         collectionArtist: String,
     ): List<Song>
     suspend fun loadArtistProfile(artistName: String): ArtistProfile
+    suspend fun loadSongLyrics(songId: String): List<LyricLine>
     suspend fun generatePlaylistFromPrompt(prompt: String): PlaylistDraft
     suspend fun search(query: String): SearchResults
     suspend fun searchLibrary(query: String): SearchResults
+    suspend fun addToLibrary(songId: String? = null, albumId: String? = null, playlistId: String? = null)
+    suspend fun syncFavoriteRating(songId: String, isFavorite: Boolean)
 }

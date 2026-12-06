@@ -11,20 +11,12 @@ enum class UiThemeStyle {
     Material3Expressive,
 }
 
-/**
- * Legacy preset mapping kept for compatibility alongside iOS 27's continuous transparency slider.
- */
 @Serializable
 enum class LiquidGlassAppearance {
     Clear,
     Tinted,
 }
 
-/**
- * iOS 27 Liquid Glass configuration:
- * - tintLevel: 0.0f (Ultra Clear) -> 0.5f (Apple Default) -> 1.0f (Fully Tinted)
- * - reduceTransparency & increaseContrast: separate accessibility overrides per iOS 27 HIG
- */
 @Serializable
 data class LiquidGlassConfig(
     val tintLevel: Float = 0.5f,
@@ -80,6 +72,14 @@ data class Artwork(
 }
 
 @Serializable
+data class LyricLine(
+    val timestampMs: Long,
+    val text: String,
+    val pronunciation: String? = null,
+    val translation: String? = null,
+)
+
+@Serializable
 data class Song(
     val id: String,
     val title: String,
@@ -90,7 +90,6 @@ data class Song(
     val isExplicit: Boolean = false,
     val supportsLossless: Boolean = false,
     val supportsDolbyAtmos: Boolean = false,
-    /** iOS 27 Friends playlist attribution (e.g. "Aarav is listening"). */
     val listenerBadge: String? = null,
 )
 
@@ -148,9 +147,7 @@ data class ArtistProfile(
     val genre: String,
     val bio: String,
     val artwork: Artwork? = null,
-    /** iOS 27 Reimagined Artist Pages: custom artist button & page accent color. */
     val accentColorArgb: Long? = null,
-    /** iOS 27 Reimagined Artist Pages: curated featured content spotlight label. */
     val featuredSpotlightTitle: String? = null,
     val latestRelease: Album? = null,
     val topSongs: List<Song> = emptyList(),
@@ -169,7 +166,6 @@ data class PlaybackSnapshot(
     val isShuffleEnabled: Boolean = false,
     val repeatMode: RepeatMode = RepeatMode.Off,
     val isAutoMixEnabled: Boolean = true,
-    /** iOS 27 Enhanced AutoMix: disabled by default during album playback so albums play as intended. */
     val isAlbumPlayback: Boolean = false,
     val autoMixEffectStyle: AutoMixEffectStyle = AutoMixEffectStyle.Dynamic,
     val volume: Float = 0.72f,
