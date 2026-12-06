@@ -7,7 +7,6 @@ import com.applemusic.android.core.auth.MusicAuthState
 import com.applemusic.android.core.data.UserPreferencesRepository
 import com.applemusic.android.core.model.AudioQuality
 import com.applemusic.android.core.model.AutoMixEffectStyle
-import com.applemusic.android.core.model.LiquidGlassAppearance
 import com.applemusic.android.core.model.LiquidGlassConfig
 import com.applemusic.android.core.model.PlaybackSnapshot
 import com.applemusic.android.core.model.Song
@@ -145,12 +144,6 @@ class AccountViewModel @Inject constructor(
         viewModelScope.launch {
             preferencesRepository.setPreferredAudioQuality(quality)
             playbackController.setPreferredAudioQuality(quality)
-        }
-    }
-
-    fun selectGlassAppearance(appearance: LiquidGlassAppearance) {
-        viewModelScope.launch {
-            preferencesRepository.setLiquidGlassAppearance(appearance)
         }
     }
 
