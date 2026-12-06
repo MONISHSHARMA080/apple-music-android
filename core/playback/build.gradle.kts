@@ -37,4 +37,6 @@ dependencies {
 
     // Place MediaPlayback-release-1.1.4.aar in core/playback/libs/ for the musickit flavor
     "musickitImplementation"(fileTree(mapOf("dir" to "libs", "include" to listOf("*.aar"))))
+
+    testImplementation(libs.junit)
 }

@@ -78,6 +78,13 @@ dependencies {
     implementation(project(":core:playback"))
     implementation(project(":core:data"))
 
+    implementation(project(":feature:home"))
+    implementation(project(":feature:newtab"))
+    implementation(project(":feature:radio"))
+    implementation(project(":feature:library"))
+    implementation(project(":feature:search"))
+    implementation(project(":feature:nowplaying"))
+
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.lifecycle.runtime.ktx)

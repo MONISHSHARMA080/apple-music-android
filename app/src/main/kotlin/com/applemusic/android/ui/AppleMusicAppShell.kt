@@ -1,24 +1,23 @@
 package com.applemusic.android.ui
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -29,6 +28,13 @@ import com.applemusic.android.core.designsystem.liquid.LiquidBottomTabBar
 import com.applemusic.android.core.designsystem.liquid.LiquidMiniPlayer
 import com.applemusic.android.core.designsystem.liquid.LiquidTabItem
 import com.applemusic.android.core.playback.PlaybackController
+import com.applemusic.android.feature.home.HomeScreen
+import com.applemusic.android.feature.library.LibraryScreen
+import com.applemusic.android.feature.newtab.NewTabScreen
+import com.applemusic.android.feature.nowplaying.AccountSheet
+import com.applemusic.android.feature.nowplaying.NowPlayingSheet
+import com.applemusic.android.feature.radio.RadioScreen
+import com.applemusic.android.feature.search.SearchScreen
 import com.applemusic.android.navigation.AppleMusicPrimaryDestinations
 import com.applemusic.android.navigation.AppleMusicSearchDestination
 import com.applemusic.android.navigation.AppleMusicTab
@@ -38,12 +44,15 @@ import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 @Composable
 fun AppleMusicAppShell(
     playbackController: PlaybackController,
-    onOpenNowPlaying: () -> Unit = {},
+    onLaunchSignIn: () -> Unit,
 ) {
     val backdrop = rememberLayerBackdrop()
     val backStack = remember { mutableStateListOf<AppleMusicTab>(AppleMusicTab.Home) }
     val activeTab = backStack.lastOrNull() ?: AppleMusicTab.Home
     val playbackSnapshot by playbackController.snapshot.collectAsStateWithLifecycle()
+
+    var showNowPlaying by remember { mutableStateOf(false) }
+    var showAccount by remember { mutableStateOf(false) }
 
     val primaryTabs = remember {
         AppleMusicPrimaryDestinations.map { LiquidTabItem(it.route, it.label, it.icon) }
@@ -67,11 +76,11 @@ fun AppleMusicAppShell(
                 backStack = backStack,
                 onBack = { if (backStack.size > 1) backStack.removeAt(backStack.lastIndex) },
                 entryProvider = entryProvider {
-                    entry<AppleMusicTab.Home> { TabPlaceholderScreen("Home", "Top Picks & Recently Played") }
-                    entry<AppleMusicTab.New> { TabPlaceholderScreen("New", "Charts, New Releases & Editorial") }
-                    entry<AppleMusicTab.Radio> { TabPlaceholderScreen("Radio", "Apple Music 1, Hits & Country") }
-                    entry<AppleMusicTab.Library> { TabPlaceholderScreen("Library", "Playlists, Artists, Albums & Songs") }
-                    entry<AppleMusicTab.Search> { TabPlaceholderScreen("Search", "Apple Music Catalog & Your Library") }
+                    entry<AppleMusicTab.Home> { HomeScreen(onOpenAccount = { showAccount = true }) }
+                    entry<AppleMusicTab.New> { NewTabScreen() }
+                    entry<AppleMusicTab.Radio> { RadioScreen() }
+                    entry<AppleMusicTab.Library> { LibraryScreen() }
+                    entry<AppleMusicTab.Search> { SearchScreen() }
                 },
             )
         }
@@ -89,7 +98,7 @@ fun AppleMusicAppShell(
                 snapshot = playbackSnapshot,
                 onTogglePlayPause = playbackController::togglePlayPause,
                 onSkipNext = playbackController::skipToNext,
-                onOpenNowPlaying = onOpenNowPlaying,
+                onOpenNowPlaying = { showNowPlaying = true },
             )
 
             LiquidBottomTabBar(
@@ -105,25 +114,19 @@ fun AppleMusicAppShell(
                 },
             )
         }
-    }
-}
 
-@Composable
-private fun TabPlaceholderScreen(title: String, subtitle: String) {
-    LazyColumn(
-        modifier = Modifier
-            .fillMaxSize()
-            .statusBarsPadding(),
-        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 24.dp, bottom = 180.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        item {
-            Text(text = title, style = MaterialTheme.typography.displaySmall)
-            Spacer(modifier = Modifier.height(4.dp))
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+        AnimatedVisibility(
+            visible = showNowPlaying,
+            enter = slideInVertically(initialOffsetY = { it }),
+            exit = slideOutVertically(targetOffsetY = { it }),
+        ) {
+            NowPlayingSheet(onDismiss = { showNowPlaying = false })
+        }
+
+        if (showAccount) {
+            AccountSheet(
+                onDismiss = { showAccount = false },
+                onLaunchSignIn = onLaunchSignIn,
             )
         }
     }
