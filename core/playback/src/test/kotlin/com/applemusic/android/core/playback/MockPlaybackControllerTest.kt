@@ -1,10 +1,13 @@
 package com.applemusic.android.core.playback
 
 import com.applemusic.android.core.model.AudioQuality
+import com.applemusic.android.core.model.AutoMixEffectStyle
 import com.applemusic.android.core.model.PlaybackStatus
 import com.applemusic.android.core.model.RepeatMode
 import com.applemusic.android.core.model.Song
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class MockPlaybackControllerTest {
@@ -18,12 +21,26 @@ class MockPlaybackControllerTest {
         controller.playQueue(listOf(song1, song2), startIndex = 0)
         assertEquals(PlaybackStatus.Playing, controller.snapshot.value.status)
         assertEquals(song1, controller.snapshot.value.currentSong)
+        assertTrue(controller.snapshot.value.isAutoMixEffectivelyActive)
 
         controller.skipToNext()
         assertEquals(song2, controller.snapshot.value.currentSong)
 
         controller.togglePlayPause()
         assertEquals(PlaybackStatus.Paused, controller.snapshot.value.status)
+    }
+
+    @Test
+    fun albumPlaybackDisablesAutoMixByDefaultPerIos27() {
+        val controller = MockPlaybackController()
+        val song = Song("alb-1", "Track 1", "Luna", "Glass Horizon", 210_000L)
+
+        controller.playQueue(listOf(song), startIndex = 0, isAlbumPlayback = true)
+        assertTrue(controller.snapshot.value.isAlbumPlayback)
+        assertFalse(controller.snapshot.value.isAutoMixEffectivelyActive)
+
+        controller.setAutoMixEffectStyle(AutoMixEffectStyle.LoopAndReverb)
+        assertEquals(AutoMixEffectStyle.LoopAndReverb, controller.snapshot.value.autoMixEffectStyle)
     }
 
     @Test

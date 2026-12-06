@@ -1,6 +1,7 @@
 package com.applemusic.android.core.playback
 
 import com.applemusic.android.core.model.AudioQuality
+import com.applemusic.android.core.model.AutoMixEffectStyle
 import com.applemusic.android.core.model.PlaybackSnapshot
 import com.applemusic.android.core.model.PlaybackStatus
 import com.applemusic.android.core.model.RepeatMode
@@ -48,14 +49,14 @@ class MockPlaybackController @Inject constructor() : PlaybackController {
     override fun playSong(song: Song) {
         val existingIndex = _snapshot.value.queue.indexOfFirst { it.id == song.id }
         if (existingIndex >= 0) {
-            playQueue(_snapshot.value.queue, existingIndex)
+            playQueue(_snapshot.value.queue, existingIndex, isAlbumPlayback = false)
         } else {
             val updatedQueue = listOf(song) + _snapshot.value.queue
-            playQueue(updatedQueue, 0)
+            playQueue(updatedQueue, 0, isAlbumPlayback = false)
         }
     }
 
-    override fun playQueue(songs: List<Song>, startIndex: Int) {
+    override fun playQueue(songs: List<Song>, startIndex: Int, isAlbumPlayback: Boolean) {
         if (songs.isEmpty()) return
         val safeIndex = startIndex.coerceIn(0, songs.lastIndex)
         val song = songs[safeIndex]
@@ -67,6 +68,7 @@ class MockPlaybackController @Inject constructor() : PlaybackController {
                 status = PlaybackStatus.Playing,
                 positionMs = 0L,
                 durationMs = song.durationMs,
+                isAlbumPlayback = isAlbumPlayback,
             )
         }
         startTicker()
@@ -157,6 +159,10 @@ class MockPlaybackController @Inject constructor() : PlaybackController {
 
     override fun toggleAutoMix() {
         _snapshot.update { it.copy(isAutoMixEnabled = !it.isAutoMixEnabled) }
+    }
+
+    override fun setAutoMixEffectStyle(style: AutoMixEffectStyle) {
+        _snapshot.update { it.copy(autoMixEffectStyle = style) }
     }
 
     override fun setVolume(volume: Float) {
