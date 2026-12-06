@@ -17,13 +17,13 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Album
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.DownloadDone
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PushPin
-import androidx.compose.material.icons.rounded.QueueMusic
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -34,7 +34,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.applemusic.android.core.designsystem.components.MediaSquareCard
 import com.applemusic.android.core.designsystem.components.SectionHeader
@@ -45,7 +45,7 @@ private data class LibraryCategory(
 )
 
 private val LibraryCategories = listOf(
-    LibraryCategory("Playlists", Icons.Rounded.QueueMusic),
+    LibraryCategory("Playlists", Icons.AutoMirrored.Rounded.QueueMusic),
     LibraryCategory("Artists", Icons.Rounded.Person),
     LibraryCategory("Albums", Icons.Rounded.Album),
     LibraryCategory("Songs", Icons.Rounded.MusicNote),

@@ -23,6 +23,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.automirrored.rounded.VolumeDown
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.AutoAwesome
@@ -30,7 +31,6 @@ import androidx.compose.material.icons.rounded.FormatQuote
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material.icons.rounded.RepeatOne
 import androidx.compose.material.icons.rounded.Shuffle
@@ -42,9 +42,12 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.SliderState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberSliderState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -57,7 +60,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.applemusic.android.core.designsystem.components.ArtworkImage
 import com.applemusic.android.core.designsystem.components.SongListRow
@@ -89,6 +92,8 @@ fun NowPlayingSheet(
     val backdrop = rememberLayerBackdrop()
     val duration = snapshot.durationMs.coerceAtLeast(1L)
     val progress = (snapshot.positionMs.toFloat() / duration.toFloat()).coerceIn(0f, 1f)
+    val progressSliderState = rememberSyncedSliderState(progress)
+    val volumeSliderState = rememberSyncedSliderState(snapshot.volume)
 
     Box(modifier = Modifier.fillMaxSize()) {
         Box(
@@ -306,8 +311,11 @@ fun NowPlayingSheet(
             Spacer(modifier = Modifier.height(8.dp))
 
             Slider(
-                value = progress,
-                onValueChange = { fraction -> viewModel.seekTo((fraction * duration).toLong()) },
+                state = progressSliderState,
+                onValueChange = { fraction ->
+                    progressSliderState.value = fraction
+                    viewModel.seekTo((fraction * duration).toLong())
+                },
                 colors = SliderDefaults.colors(
                     thumbColor = Color.White,
                     activeTrackColor = Color.White,
@@ -377,8 +385,11 @@ fun NowPlayingSheet(
                     modifier = Modifier.size(18.dp),
                 )
                 Slider(
-                    value = snapshot.volume,
-                    onValueChange = viewModel::setVolume,
+                    state = volumeSliderState,
+                    onValueChange = { volume ->
+                        volumeSliderState.value = volume
+                        viewModel.setVolume(volume)
+                    },
                     colors = SliderDefaults.colors(
                         thumbColor = Color.White,
                         activeTrackColor = Color.White,
@@ -430,7 +441,7 @@ fun NowPlayingSheet(
                     }
                     IconButton(onClick = { viewModel.toggleMode(NowPlayingOverlayMode.UpNext) }) {
                         Icon(
-                            imageVector = Icons.Rounded.QueueMusic,
+                            imageVector = Icons.AutoMirrored.Rounded.QueueMusic,
                             contentDescription = "Up Next",
                             tint = if (overlayMode == NowPlayingOverlayMode.UpNext) {
                                 MaterialTheme.colorScheme.primary
@@ -443,6 +454,17 @@ fun NowPlayingSheet(
             }
         }
     }
+}
+
+@Composable
+private fun rememberSyncedSliderState(value: Float): SliderState {
+    val state = rememberSliderState(value = value)
+    LaunchedEffect(value, state.isDragging) {
+        if (!state.isDragging) {
+            state.value = value
+        }
+    }
+    return state
 }
 
 private fun formatDuration(ms: Long): String {
