@@ -17,10 +17,13 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.ConfirmationNumber
 import androidx.compose.material.icons.rounded.Explicit
+import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Radio
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -35,6 +38,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.applemusic.android.core.model.Artwork
+import com.applemusic.android.core.model.ConcertEvent
 import com.applemusic.android.core.model.Song
 
 private val ArtworkGradients = listOf(
@@ -196,6 +200,7 @@ fun SongListRow(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     rank: Int? = null,
+    onMoreClick: (() -> Unit)? = null,
 ) {
     Row(
         modifier = modifier
@@ -255,6 +260,99 @@ fun SongListRow(
                 overflow = TextOverflow.Ellipsis,
             )
         }
+
+        if (onMoreClick != null) {
+            IconButton(onClick = onMoreClick, modifier = Modifier.size(34.dp)) {
+                Icon(
+                    imageVector = Icons.Rounded.MoreHoriz,
+                    contentDescription = "More options for ${song.title}",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(18.dp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun LiveRadioHeroCard(
+    id: String,
+    name: String,
+    subtitle: String,
+    isLive: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    artwork: Artwork? = null,
+) {
+    Column(
+        modifier = modifier
+            .width(268.dp)
+            .clip(RoundedCornerShape(18.dp))
+            .clickable(onClick = onClick),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(176.dp)
+                .clip(RoundedCornerShape(18.dp)),
+        ) {
+            ArtworkImage(
+                seedId = id,
+                artwork = artwork,
+                contentDescription = name,
+                sizePx = 800,
+                fallbackIcon = Icons.Rounded.Radio,
+                fallbackIconSize = 54.dp,
+                modifier = Modifier.matchParentSize(),
+            )
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .background(
+                        Brush.verticalGradient(
+                            colors = listOf(Color.Black.copy(alpha = 0.25f), Color.Black.copy(alpha = 0.72f)),
+                        ),
+                    ),
+            )
+            if (isLive) {
+                Surface(
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .padding(12.dp),
+                ) {
+                    Text(
+                        text = "LIVE",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White,
+                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp),
+                    )
+                }
+            }
+            Column(
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .padding(14.dp),
+            ) {
+                Text(
+                    text = name,
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.White,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Color.White.copy(alpha = 0.82f),
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
     }
 }
 
@@ -286,7 +384,7 @@ fun LiveRadioCard(
             fallbackIcon = Icons.Rounded.Radio,
             fallbackIconSize = 30.dp,
             modifier = Modifier
-                .size(72.dp)
+                .size(64.dp)
                 .clip(RoundedCornerShape(12.dp)),
         )
 
@@ -310,6 +408,61 @@ fun LiveRadioCard(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+/**
+ * Apple Music iOS 26.4 / 26.7 Concerts card showing nearby shows & venue details.
+ */
+@Composable
+fun ConcertCard(
+    concert: ConcertEvent,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier
+            .width(276.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .background(MaterialTheme.colorScheme.surface)
+            .clickable(onClick = onClick)
+            .padding(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        ArtworkImage(
+            seedId = concert.id,
+            artwork = concert.artwork,
+            contentDescription = concert.artistName,
+            sizePx = 200,
+            fallbackIcon = Icons.Rounded.ConfirmationNumber,
+            fallbackIconSize = 26.dp,
+            modifier = Modifier
+                .size(62.dp)
+                .clip(RoundedCornerShape(12.dp)),
+        )
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = concert.dateLabel,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.primary,
+                fontWeight = FontWeight.Bold,
+            )
+            Text(
+                text = concert.artistName,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = "${concert.venue} · ${concert.city}",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
         }
