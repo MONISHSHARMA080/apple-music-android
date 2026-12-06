@@ -3,18 +3,12 @@ package com.applemusic.android.ui
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
@@ -30,8 +24,10 @@ import com.applemusic.android.core.designsystem.liquid.LiquidMiniPlayer
 import com.applemusic.android.core.designsystem.liquid.LiquidTabItem
 import com.applemusic.android.core.playback.PlaybackController
 import com.applemusic.android.feature.home.HomeScreen
+import com.applemusic.android.feature.library.LibraryScreen
 import com.applemusic.android.feature.newtab.NewTabScreen
 import com.applemusic.android.feature.radio.RadioScreen
+import com.applemusic.android.feature.search.SearchScreen
 import com.applemusic.android.navigation.AppleMusicPrimaryDestinations
 import com.applemusic.android.navigation.AppleMusicSearchDestination
 import com.applemusic.android.navigation.AppleMusicTab
@@ -74,8 +70,8 @@ fun AppleMusicAppShell(
                     entry<AppleMusicTab.Home> { HomeScreen(onOpenAccount = onOpenAccount) }
                     entry<AppleMusicTab.New> { NewTabScreen() }
                     entry<AppleMusicTab.Radio> { RadioScreen() }
-                    entry<AppleMusicTab.Library> { TabPlaceholderScreen("Library", "Playlists, Artists, Albums & Songs") }
-                    entry<AppleMusicTab.Search> { TabPlaceholderScreen("Search", "Apple Music Catalog & Your Library") }
+                    entry<AppleMusicTab.Library> { LibraryScreen() }
+                    entry<AppleMusicTab.Search> { SearchScreen() }
                 },
             )
         }
@@ -107,27 +103,6 @@ fun AppleMusicAppShell(
                         backStack.add(route)
                     }
                 },
-            )
-        }
-    }
-}
-
-@Composable
-private fun TabPlaceholderScreen(title: String, subtitle: String) {
-    LazyColumn(
-        modifier = Modifier
-            .fillMaxSize()
-            .statusBarsPadding(),
-        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 24.dp, bottom = 180.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        item {
-            Text(text = title, style = MaterialTheme.typography.displaySmall)
-            Spacer(modifier = Modifier.height(4.dp))
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
     }
