@@ -12,7 +12,7 @@ import com.applemusic.android.core.auth.MusicAuthRepository
 import com.applemusic.android.core.data.MusicCatalogRepository
 import com.applemusic.android.core.data.UserPreferencesRepository
 import com.applemusic.android.core.designsystem.theme.AppleMusicTheme
-import com.applemusic.android.core.model.LiquidGlassAppearance
+import com.applemusic.android.core.model.LiquidGlassConfig
 import com.applemusic.android.core.model.UiThemeStyle
 import com.applemusic.android.core.playback.PlaybackController
 import com.applemusic.android.ui.AppleMusicAppShell
@@ -49,15 +49,12 @@ class MainActivity : ComponentActivity() {
         setContent {
             val themeStyle by preferencesRepository.uiThemeStyle
                 .collectAsStateWithLifecycle(initialValue = UiThemeStyle.LiquidGlass)
-            val glassAppearance by preferencesRepository.liquidGlassAppearance
-                .collectAsStateWithLifecycle(initialValue = LiquidGlassAppearance.Clear)
-            val reduceMotion by preferencesRepository.reduceMotionEnabled
-                .collectAsStateWithLifecycle(initialValue = false)
+            val glassConfig by preferencesRepository.liquidGlassConfig
+                .collectAsStateWithLifecycle(initialValue = LiquidGlassConfig())
 
             AppleMusicTheme(
                 themeStyle = themeStyle,
-                glassAppearance = glassAppearance,
-                reduceMotion = reduceMotion,
+                glassConfig = glassConfig,
             ) {
                 AppleMusicAppShell(
                     playbackController = playbackController,

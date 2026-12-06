@@ -42,9 +42,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.applemusic.android.core.auth.MusicAuthState
 import com.applemusic.android.core.designsystem.components.artworkBrushFor
 import com.applemusic.android.core.designsystem.liquid.LiquidGlassCapsuleButton
+import com.applemusic.android.core.designsystem.liquid.LiquidGlassSlider
 import com.applemusic.android.core.designsystem.liquid.LiquidGlassSurface
 import com.applemusic.android.core.model.AudioQuality
-import com.applemusic.android.core.model.LiquidGlassAppearance
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 
@@ -56,10 +56,9 @@ fun AccountSheet(
 ) {
     val authState by viewModel.authState.collectAsStateWithLifecycle()
     val preferredQuality by viewModel.preferredAudioQuality.collectAsStateWithLifecycle()
-    val glassAppearance by viewModel.liquidGlassAppearance.collectAsStateWithLifecycle()
+    val glassConfig by viewModel.liquidGlassConfig.collectAsStateWithLifecycle()
     val soundCheckEnabled by viewModel.soundCheckEnabled.collectAsStateWithLifecycle()
     val animatedArtEnabled by viewModel.animatedArtworkEnabled.collectAsStateWithLifecycle()
-    val reduceMotionEnabled by viewModel.reduceMotionEnabled.collectAsStateWithLifecycle()
     val backdrop = rememberLayerBackdrop()
 
     Box(
@@ -139,39 +138,84 @@ fun AccountSheet(
                 }
             }
 
+            // iOS 27 Liquid Glass Continuous Transparency Slider (Ultra Clear -> Default -> Tinted)
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    SettingsSectionTitle("LIQUID GLASS APPEARANCE")
+                    SettingsSectionTitle("LIQUID GLASS · iOS 27")
                     SettingsCard {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        // Live refracting preview pill over vibrant artwork gradient
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(68.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(artworkBrushFor("glass-preview")),
+                            contentAlignment = Alignment.Center,
                         ) {
-                            LiquidGlassAppearance.entries.forEach { option ->
-                                val selected = glassAppearance == option
-                                LiquidGlassCapsuleButton(
-                                    backdrop = backdrop,
-                                    label = option.name,
-                                    contentColor = if (selected) Color.White else MaterialTheme.colorScheme.onSurface,
-                                    tintOverride = if (selected) {
-                                        MaterialTheme.colorScheme.primary.copy(alpha = 0.86f)
-                                    } else {
-                                        null
+                            LiquidGlassSurface(
+                                backdrop = backdrop,
+                                shape = CircleShape,
+                                contentColor = Color.White,
+                            ) {
+                                Text(
+                                    text = when {
+                                        glassConfig.reduceTransparency -> "Reduced Transparency"
+                                        glassConfig.tintLevel < 0.3f -> "Ultra Clear"
+                                        glassConfig.tintLevel > 0.7f -> "Tinted"
+                                        else -> "Default Liquid Glass"
                                     },
-                                    onClick = { viewModel.selectGlassAppearance(option) },
-                                    modifier = Modifier.weight(1f),
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = Color.White,
+                                    fontWeight = FontWeight.SemiBold,
+                                    modifier = Modifier.padding(horizontal = 18.dp, vertical = 8.dp),
                                 )
                             }
                         }
+
+                        Spacer(modifier = Modifier.height(14.dp))
+
+                        LiquidGlassSlider(
+                            value = glassConfig.tintLevel,
+                            onValueChange = viewModel::setLiquidGlassTintLevel,
+                            activeColor = MaterialTheme.colorScheme.primary,
+                            inactiveColor = MaterialTheme.colorScheme.surfaceVariant,
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Text(
+                                text = "Ultra Clear",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Text(
+                                text = "Default",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Text(
+                                text = "Tinted",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+
                         Spacer(modifier = Modifier.height(10.dp))
-                        Text(
-                            text = if (glassAppearance == LiquidGlassAppearance.Clear) {
-                                "Clear: High translucency with optical lensing & chromatic refraction."
-                            } else {
-                                "Tinted: Increased contrast & deeper blur over bright artwork."
-                            },
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f))
+
+                        SettingsToggleRow(
+                            title = "Reduce Transparency",
+                            subtitle = "Replaces translucent glass with high-legibility surfaces",
+                            checked = glassConfig.reduceTransparency,
+                            onCheckedChange = viewModel::setReduceTransparencyEnabled,
+                        )
+                        HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f))
+                        SettingsToggleRow(
+                            title = "Increase Contrast",
+                            subtitle = "Stronger specular rim & edge separation over bright art",
+                            checked = glassConfig.increaseContrast,
+                            onCheckedChange = viewModel::setIncreaseContrastEnabled,
                         )
                     }
                 }
@@ -236,9 +280,9 @@ fun AccountSheet(
                         )
                         HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f))
                         SettingsToggleRow(
-                            title = "Reduce Liquid Glass Motion",
-                            subtitle = "Minimizes spring & refraction animations (iOS 26.4)",
-                            checked = reduceMotionEnabled,
+                            title = "Reduce Motion",
+                            subtitle = "Minimizes spring & refraction animations",
+                            checked = glassConfig.reduceMotion,
                             onCheckedChange = viewModel::setReduceMotionEnabled,
                         )
                     }

@@ -196,6 +196,7 @@ fun AppleMusicAppShell(
                         )
                     }
                     entry<MediaDetailRoute> { detail ->
+                        val isAlbum = detail.metadata.startsWith("ALBUM", ignoreCase = true)
                         var tracks by remember(detail.id) { mutableStateOf<List<Song>>(emptyList()) }
                         LaunchedEffect(detail.id) {
                             tracks = catalogRepository.loadCollectionTracks(
@@ -211,6 +212,7 @@ fun AppleMusicAppShell(
                             metadata = detail.metadata,
                             artwork = tracks.firstOrNull()?.artwork,
                             tracks = tracks,
+                            isAlbum = isAlbum,
                             isPinned = detail.id in pinnedIds,
                             onTogglePin = { scope.launch { preferencesRepository.togglePin(detail.id) } },
                             onTrackMoreClick = { song -> actionSheetSong = song },
@@ -219,14 +221,14 @@ fun AppleMusicAppShell(
                                     currentBackStack.removeAt(currentBackStack.lastIndex)
                                 }
                             },
-                            onPlayAll = { playbackController.playQueue(tracks, 0) },
+                            onPlayAll = { playbackController.playQueue(tracks, 0, isAlbumPlayback = isAlbum) },
                             onShuffleAll = {
                                 playbackController.toggleShuffle()
-                                playbackController.playQueue(tracks.shuffled(), 0)
+                                playbackController.playQueue(tracks.shuffled(), 0, isAlbumPlayback = isAlbum)
                             },
                             onPlayTrack = { clicked ->
                                 val idx = tracks.indexOfFirst { it.id == clicked.id }.coerceAtLeast(0)
-                                playbackController.playQueue(tracks, idx)
+                                playbackController.playQueue(tracks, idx, isAlbumPlayback = isAlbum)
                             },
                             onArtistClick = if (detail.subtitle != "Apple Music" && detail.subtitle != "Your Library") {
                                 openArtist
