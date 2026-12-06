@@ -83,6 +83,7 @@ dependencies {
     implementation(project(":feature:radio"))
     implementation(project(":feature:library"))
     implementation(project(":feature:search"))
+    implementation(project(":feature:nowplaying"))
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
