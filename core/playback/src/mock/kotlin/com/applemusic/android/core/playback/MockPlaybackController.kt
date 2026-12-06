@@ -7,27 +7,37 @@ import com.applemusic.android.core.model.RepeatMode
 import com.applemusic.android.core.model.Song
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 
 @Singleton
 class MockPlaybackController @Inject constructor() : PlaybackController {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private var tickerJob: Job? = null
+
+    private val defaultQueue = listOf(
+        Song("mock-1", "Midnight Resonance", "Luna & The Waves", "Glass Horizon", 214_000L, supportsLossless = true, supportsDolbyAtmos = true),
+        Song("mock-2", "Velvet Skyline", "Kairo Vance", "Afterglow", 194_000L, supportsLossless = true, supportsDolbyAtmos = true),
+        Song("mock-3", "Neon Rain (Spatial Mix)", "Sora Takahashi", "Tokyo Nocturne", 242_000L, supportsLossless = true, supportsDolbyAtmos = true),
+    )
+
     private val _snapshot = MutableStateFlow(
         PlaybackSnapshot(
-            currentSong = Song(
-                id = "mock-1",
-                title = "Midnight Resonance",
-                artistName = "Luna & The Waves",
-                albumName = "Glass Horizon",
-                durationMs = 214_000L,
-                supportsLossless = true,
-                supportsDolbyAtmos = true,
-            ),
+            currentSong = defaultQueue.first(),
+            queue = defaultQueue,
+            currentIndex = 0,
             status = PlaybackStatus.Paused,
             positionMs = 42_000L,
-            durationMs = 214_000L,
+            durationMs = defaultQueue.first().durationMs,
             activeAudioQuality = AudioQuality.Lossless,
             isAutoMixEnabled = true,
         ),
@@ -36,33 +46,75 @@ class MockPlaybackController @Inject constructor() : PlaybackController {
     override val snapshot: StateFlow<PlaybackSnapshot> = _snapshot.asStateFlow()
 
     override fun playSong(song: Song) {
+        val existingIndex = _snapshot.value.queue.indexOfFirst { it.id == song.id }
+        if (existingIndex >= 0) {
+            playQueue(_snapshot.value.queue, existingIndex)
+        } else {
+            val updatedQueue = listOf(song) + _snapshot.value.queue
+            playQueue(updatedQueue, 0)
+        }
+    }
+
+    override fun playQueue(songs: List<Song>, startIndex: Int) {
+        if (songs.isEmpty()) return
+        val safeIndex = startIndex.coerceIn(0, songs.lastIndex)
+        val song = songs[safeIndex]
         _snapshot.update {
             it.copy(
                 currentSong = song,
+                queue = songs,
+                currentIndex = safeIndex,
                 status = PlaybackStatus.Playing,
                 positionMs = 0L,
                 durationMs = song.durationMs,
             )
         }
+        startTicker()
     }
 
     override fun togglePlayPause() {
+        val nextPlaying = _snapshot.value.status != PlaybackStatus.Playing
         _snapshot.update { current ->
-            val nextStatus = if (current.status == PlaybackStatus.Playing) {
-                PlaybackStatus.Paused
-            } else {
-                PlaybackStatus.Playing
-            }
-            current.copy(status = nextStatus)
+            current.copy(status = if (nextPlaying) PlaybackStatus.Playing else PlaybackStatus.Paused)
         }
+        if (nextPlaying) startTicker() else stopTicker()
     }
 
     override fun skipToNext() {
-        _snapshot.update { it.copy(positionMs = 0L) }
+        val current = _snapshot.value
+        if (current.queue.isEmpty()) return
+        val nextIndex = if (current.currentIndex + 1 < current.queue.size) {
+            current.currentIndex + 1
+        } else {
+            0
+        }
+        val nextSong = current.queue[nextIndex]
+        _snapshot.update {
+            it.copy(
+                currentSong = nextSong,
+                currentIndex = nextIndex,
+                positionMs = 0L,
+                durationMs = nextSong.durationMs,
+            )
+        }
     }
 
     override fun skipToPrevious() {
-        _snapshot.update { it.copy(positionMs = 0L) }
+        val current = _snapshot.value
+        if (current.positionMs > 3_000L || current.queue.isEmpty()) {
+            _snapshot.update { it.copy(positionMs = 0L) }
+            return
+        }
+        val prevIndex = if (current.currentIndex > 0) current.currentIndex - 1 else current.queue.lastIndex
+        val prevSong = current.queue[prevIndex]
+        _snapshot.update {
+            it.copy(
+                currentSong = prevSong,
+                currentIndex = prevIndex,
+                positionMs = 0L,
+                durationMs = prevSong.durationMs,
+            )
+        }
     }
 
     override fun seekTo(positionMs: Long) {
@@ -94,5 +146,31 @@ class MockPlaybackController @Inject constructor() : PlaybackController {
 
     override fun setVolume(volume: Float) {
         _snapshot.update { it.copy(volume = volume.coerceIn(0f, 1f)) }
+    }
+
+    private fun startTicker() {
+        if (tickerJob?.isActive == true) return
+        tickerJob = scope.launch {
+            while (isActive) {
+                delay(1_000L)
+                val current = _snapshot.value
+                if (current.status != PlaybackStatus.Playing) break
+                val nextPos = current.positionMs + 1_000L
+                if (current.durationMs > 0L && nextPos >= current.durationMs) {
+                    if (current.repeatMode == RepeatMode.One) {
+                        _snapshot.update { it.copy(positionMs = 0L) }
+                    } else {
+                        skipToNext()
+                    }
+                } else {
+                    _snapshot.update { it.copy(positionMs = nextPos) }
+                }
+            }
+        }
+    }
+
+    private fun stopTicker() {
+        tickerJob?.cancel()
+        tickerJob = null
     }
 }

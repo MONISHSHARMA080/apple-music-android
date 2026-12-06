@@ -49,7 +49,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.applemusic.android.core.designsystem.components.ArtworkImage
+import com.applemusic.android.core.designsystem.theme.LocalLiquidGlassAppearance
 import com.applemusic.android.core.model.AudioQuality
+import com.applemusic.android.core.model.LiquidGlassAppearance
 import com.applemusic.android.core.model.PlaybackSnapshot
 import com.applemusic.android.core.model.PlaybackStatus
 import com.kyant.backdrop.Backdrop
@@ -66,7 +68,7 @@ data class LiquidTabItem<T>(
 
 /**
  * Floating iOS 26 Liquid Glass container for navigation chrome only.
- * Uses symmetric specular rim + subtle outer dark outline for legibility over bright or dark artwork.
+ * Respects LocalLiquidGlassAppearance (Clear vs Tinted) matching Apple's Liquid Glass setting.
  */
 @Composable
 fun LiquidGlassSurface(
@@ -80,9 +82,18 @@ fun LiquidGlassSurface(
     content: @Composable BoxScope.() -> Unit,
 ) {
     val isDark = isSystemInDarkTheme()
-    val surfaceTint = if (isDark) Color(0x4D1C1C1E) else Color(0x78FFFFFF)
+    val appearance = LocalLiquidGlassAppearance.current
+    val isTinted = appearance == LiquidGlassAppearance.Tinted
+
+    val surfaceTint = when {
+        isDark && isTinted -> Color(0x991C1C1E)
+        isDark -> Color(0x4D1C1C1E)
+        isTinted -> Color(0xB8F2F2F7)
+        else -> Color(0x78FFFFFF)
+    }
     val rimHighlight = if (isDark) Color(0x40FFFFFF) else Color(0x88FFFFFF)
     val outerOutline = if (isDark) Color(0x33000000) else Color(0x1A000000)
+    val effectiveBlur = if (isTinted) blurRadius + 6.dp else blurRadius
 
     val glassModifier = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
         modifier
@@ -92,11 +103,11 @@ fun LiquidGlassSurface(
                 shape = { shape },
                 effects = {
                     vibrancy()
-                    blur(blurRadius.toPx())
+                    blur(effectiveBlur.toPx())
                     lens(
                         refractionHeight = refractionHeight.toPx(),
                         refractionAmount = refractionAmount.toPx(),
-                        chromaticAberration = chromaticAberration,
+                        chromaticAberration = chromaticAberration && !isTinted,
                     )
                 },
                 onDrawSurface = {
@@ -144,11 +155,6 @@ fun LiquidGlassCircleButton(
     }
 }
 
-/**
- * Mirrors Apple Music on iOS 26 (.tabBarMinimizeBehavior(.onScrollDown) + .tabViewBottomAccessory):
- * - Expanded: Floating LiquidMiniPlayer stacked above the 4-tab Liquid Glass capsule + detached Search pill.
- * - Minimized (on scroll down): Single circular active-tab glass button + inline compact Mini-Player + Search pill.
- */
 @Composable
 fun <T> LiquidBottomDock(
     backdrop: Backdrop,
@@ -316,10 +322,6 @@ fun <T> LiquidBottomTabBar(
     }
 }
 
-/**
- * Floating Liquid Glass Mini-Player supporting both expanded and inline minimized placements,
- * plus horizontal swipe left/right to skip next/previous track just like iOS 26 Apple Music.
- */
 @Composable
 fun LiquidMiniPlayer(
     backdrop: Backdrop,

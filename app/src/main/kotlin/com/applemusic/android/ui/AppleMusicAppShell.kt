@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -26,6 +27,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.ui.NavDisplay
+import com.applemusic.android.core.data.MusicCatalogRepository
 import com.applemusic.android.core.designsystem.components.MediaDetailScreen
 import com.applemusic.android.core.designsystem.liquid.LiquidBottomDock
 import com.applemusic.android.core.designsystem.liquid.LiquidTabItem
@@ -49,12 +51,12 @@ import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 @Composable
 fun AppleMusicAppShell(
     playbackController: PlaybackController,
+    catalogRepository: MusicCatalogRepository,
     onLaunchSignIn: () -> Unit,
 ) {
     val backdrop = rememberLayerBackdrop()
     var activeTab by remember { mutableStateOf<AppleMusicTab>(AppleMusicTab.Home) }
 
-    // Preserved per-tab Navigation 3 back stacks (switching tabs keeps drill-down state)
     val tabStacks = remember {
         mapOf<AppleMusicTab, MutableList<AppleMusicDestination>>(
             AppleMusicTab.Home to mutableStateListOf(AppleMusicTab.Home),
@@ -71,7 +73,6 @@ fun AppleMusicAppShell(
     var showAccount by remember { mutableStateOf(false) }
     var tabBarMinimized by remember { mutableStateOf(false) }
 
-    // Mirrors iOS 26 .tabBarMinimizeBehavior(.onScrollDown)
     val scrollConnection = remember {
         object : NestedScrollConnection {
             override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
@@ -128,39 +129,35 @@ fun AppleMusicAppShell(
                     entry<AppleMusicTab.Library> { LibraryScreen(onOpenDetail = openDetail) }
                     entry<AppleMusicTab.Search> { SearchScreen(onOpenDetail = openDetail) }
                     entry<MediaDetailRoute> { detail ->
-                        val sampleTracks = remember(detail.id) {
-                            (1..8).map { index ->
-                                Song(
-                                    id = "${detail.id}-track-$index",
-                                    title = "${detail.title} · Track $index",
-                                    artistName = detail.subtitle,
-                                    albumName = detail.title,
-                                    durationMs = (180_000L + index * 14_000L),
-                                    supportsLossless = true,
-                                    supportsDolbyAtmos = index % 2 == 0,
-                                )
-                            }
+                        var tracks by remember(detail.id) { mutableStateOf<List<Song>>(emptyList()) }
+                        LaunchedEffect(detail.id) {
+                            tracks = catalogRepository.loadCollectionTracks(
+                                collectionId = detail.id,
+                                collectionTitle = detail.title,
+                                collectionArtist = detail.subtitle,
+                            )
                         }
                         MediaDetailScreen(
                             id = detail.id,
                             title = detail.title,
                             subtitle = detail.subtitle,
                             metadata = detail.metadata,
-                            artwork = null,
-                            tracks = sampleTracks,
+                            artwork = tracks.firstOrNull()?.artwork,
+                            tracks = tracks,
                             onBack = {
                                 if (currentBackStack.size > 1) {
                                     currentBackStack.removeAt(currentBackStack.lastIndex)
                                 }
                             },
-                            onPlayAll = {
-                                sampleTracks.firstOrNull()?.let(playbackController::playSong)
-                            },
+                            onPlayAll = { playbackController.playQueue(tracks, 0) },
                             onShuffleAll = {
                                 playbackController.toggleShuffle()
-                                sampleTracks.randomOrNull()?.let(playbackController::playSong)
+                                playbackController.playQueue(tracks.shuffled(), 0)
                             },
-                            onPlayTrack = playbackController::playSong,
+                            onPlayTrack = { clicked ->
+                                val idx = tracks.indexOfFirst { it.id == clicked.id }.coerceAtLeast(0)
+                                playbackController.playQueue(tracks, idx)
+                            },
                         )
                     }
                 },

@@ -38,16 +38,25 @@ class MusicKitPlaybackController @Inject constructor(
     private val _snapshot = MutableStateFlow(PlaybackSnapshot())
     override val snapshot: StateFlow<PlaybackSnapshot> = _snapshot.asStateFlow()
 
-    override fun playSong(song: Song) {
+    override fun playSong(song: Song) = playQueue(listOf(song), 0)
+
+    override fun playQueue(songs: List<Song>, startIndex: Int) {
+        if (songs.isEmpty()) return
+        val safeIndex = startIndex.coerceIn(0, songs.lastIndex)
+        val ids = songs.map { it.id }.toTypedArray()
         val provider = CatalogPlaybackQueueItemProvider.Builder()
-            .items(MediaItemType.SONG, song.id)
+            .items(MediaItemType.SONG, *ids)
+            .startItemIndex(safeIndex)
             .build()
         controller.prepare(provider, true)
+        val startSong = songs[safeIndex]
         _snapshot.update {
             it.copy(
-                currentSong = song,
+                currentSong = startSong,
+                queue = songs,
+                currentIndex = safeIndex,
                 status = PlaybackStatus.Loading,
-                durationMs = song.durationMs,
+                durationMs = startSong.durationMs,
                 positionMs = 0L,
             )
         }

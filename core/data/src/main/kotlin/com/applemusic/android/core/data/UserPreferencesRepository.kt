@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.applemusic.android.core.model.AudioQuality
+import com.applemusic.android.core.model.LiquidGlassAppearance
 import com.applemusic.android.core.model.UiThemeStyle
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
@@ -27,6 +28,11 @@ class UserPreferencesRepository @Inject constructor(
         runCatching { raw?.let(UiThemeStyle::valueOf) }.getOrNull() ?: UiThemeStyle.LiquidGlass
     }
 
+    val liquidGlassAppearance: Flow<LiquidGlassAppearance> = context.userPrefsDataStore.data.map { prefs ->
+        val raw = prefs[KEY_GLASS_APPEARANCE]
+        runCatching { raw?.let(LiquidGlassAppearance::valueOf) }.getOrNull() ?: LiquidGlassAppearance.Clear
+    }
+
     val preferredAudioQuality: Flow<AudioQuality> = context.userPrefsDataStore.data.map { prefs ->
         val raw = prefs[KEY_AUDIO_QUALITY]
         runCatching { raw?.let(AudioQuality::valueOf) }.getOrNull() ?: AudioQuality.Lossless
@@ -36,12 +42,17 @@ class UserPreferencesRepository @Inject constructor(
         context.userPrefsDataStore.edit { it[KEY_THEME_STYLE] = style.name }
     }
 
+    suspend fun setLiquidGlassAppearance(appearance: LiquidGlassAppearance) {
+        context.userPrefsDataStore.edit { it[KEY_GLASS_APPEARANCE] = appearance.name }
+    }
+
     suspend fun setPreferredAudioQuality(quality: AudioQuality) {
         context.userPrefsDataStore.edit { it[KEY_AUDIO_QUALITY] = quality.name }
     }
 
     private companion object {
         val KEY_THEME_STYLE = stringPreferencesKey("ui_theme_style")
+        val KEY_GLASS_APPEARANCE = stringPreferencesKey("liquid_glass_appearance")
         val KEY_AUDIO_QUALITY = stringPreferencesKey("audio_quality")
     }
 }

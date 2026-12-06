@@ -29,5 +29,10 @@ interface MusicCatalogRepository {
     suspend fun loadRadioStations(): List<RadioStation>
     suspend fun loadLibraryPlaylists(): List<Playlist>
     suspend fun loadLibraryAlbums(): List<Album>
+    suspend fun loadCollectionTracks(
+        collectionId: String,
+        collectionTitle: String,
+        collectionArtist: String,
+    ): List<Song>
     suspend fun search(query: String): SearchResults
 }

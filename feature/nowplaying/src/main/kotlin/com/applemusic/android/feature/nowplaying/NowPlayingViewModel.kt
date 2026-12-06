@@ -7,6 +7,7 @@ import com.applemusic.android.core.auth.MusicAuthState
 import com.applemusic.android.core.data.MusicCatalogRepository
 import com.applemusic.android.core.data.UserPreferencesRepository
 import com.applemusic.android.core.model.AudioQuality
+import com.applemusic.android.core.model.LiquidGlassAppearance
 import com.applemusic.android.core.model.PlaybackSnapshot
 import com.applemusic.android.core.model.Song
 import com.applemusic.android.core.model.UiThemeStyle
@@ -102,10 +103,23 @@ class AccountViewModel @Inject constructor(
             initialValue = UiThemeStyle.LiquidGlass,
         )
 
+    val liquidGlassAppearance: StateFlow<LiquidGlassAppearance> =
+        preferencesRepository.liquidGlassAppearance.stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = LiquidGlassAppearance.Clear,
+        )
+
     fun selectAudioQuality(quality: AudioQuality) {
         viewModelScope.launch {
             preferencesRepository.setPreferredAudioQuality(quality)
             playbackController.setPreferredAudioQuality(quality)
+        }
+    }
+
+    fun selectGlassAppearance(appearance: LiquidGlassAppearance) {
+        viewModelScope.launch {
+            preferencesRepository.setLiquidGlassAppearance(appearance)
         }
     }
 

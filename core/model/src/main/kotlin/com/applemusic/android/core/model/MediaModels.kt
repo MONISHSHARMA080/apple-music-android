@@ -11,6 +11,15 @@ enum class UiThemeStyle {
     Material3Expressive,
 }
 
+/**
+ * Mirrors Apple's Liquid Glass appearance setting: Clear (high translucency) vs Tinted (higher legibility).
+ */
+@Serializable
+enum class LiquidGlassAppearance {
+    Clear,
+    Tinted,
+}
+
 @Serializable
 enum class AudioQuality {
     HighEfficiency,
@@ -93,6 +102,8 @@ data class RadioStation(
 
 data class PlaybackSnapshot(
     val currentSong: Song? = null,
+    val queue: List<Song> = emptyList(),
+    val currentIndex: Int = 0,
     val status: PlaybackStatus = PlaybackStatus.Idle,
     val positionMs: Long = 0L,
     val durationMs: Long = 0L,
