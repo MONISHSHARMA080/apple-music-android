@@ -171,13 +171,106 @@ class SharedElementTransitionScreenshotTest {
         decorView.captureRoboImage("$outDir/05_sheet_expanded.png")
         composeRule.mainClock.autoAdvance = true
     }
+
+    @OptIn(ExperimentalSharedTransitionApi::class)
+    @Test
+    fun captureLightModeDockAndNowPlaying() {
+        val playbackController = MockPlaybackController()
+        val viewModel = NowPlayingViewModel(playbackController)
+        var showNowPlaying by mutableStateOf(false)
+
+        val primaryTabs = listOf(
+            LiquidTabItem("home", "Home", Icons.Rounded.Home),
+            LiquidTabItem("new", "New", Icons.Rounded.NewReleases),
+            LiquidTabItem("radio", "Radio", Icons.Rounded.Radio),
+            LiquidTabItem("library", "Library", Icons.Rounded.LibraryMusic),
+        )
+        val searchTab = LiquidTabItem("search", "Search", Icons.Rounded.Search)
+
+        composeRule.setContent {
+            AppleMusicTheme(darkTheme = false) {
+                val backdrop = rememberLayerBackdrop()
+                val snapshot by playbackController.snapshot.collectAsStateWithLifecycle()
+
+                SharedTransitionLayout(modifier = Modifier.fillMaxSize()) {
+                    val sharedTransitionScope = this@SharedTransitionLayout
+                    Box(modifier = Modifier.fillMaxSize()) {
+                        MockHomeFeedBackdrop(
+                            darkTheme = false,
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .layerBackdrop(backdrop),
+                        )
+
+                        AnimatedVisibility(
+                            visible = !showNowPlaying,
+                            enter = fadeIn(spring(stiffness = 420f)),
+                            exit = fadeOut(spring(stiffness = 420f)),
+                            modifier = Modifier
+                                .align(Alignment.BottomCenter)
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp, vertical = 18.dp),
+                        ) {
+                            LiquidBottomDock(
+                                backdrop = backdrop,
+                                minimized = false,
+                                primaryTabs = primaryTabs,
+                                searchTab = searchTab,
+                                selectedRoute = "home",
+                                snapshot = snapshot,
+                                onSelectRoute = {},
+                                onExpandDock = {},
+                                onTogglePlayPause = playbackController::togglePlayPause,
+                                onSkipNext = playbackController::skipToNext,
+                                onSkipPrevious = playbackController::skipToPrevious,
+                                onOpenNowPlaying = { showNowPlaying = true },
+                                sharedTransitionScope = sharedTransitionScope,
+                                playerVisibilityScope = this@AnimatedVisibility,
+                            )
+                        }
+
+                        AnimatedVisibility(
+                            visible = showNowPlaying,
+                            enter = fadeIn(spring(stiffness = 380f)),
+                            exit = fadeOut(spring(stiffness = 380f)),
+                        ) {
+                            NowPlayingSheet(
+                                onDismiss = { showNowPlaying = false },
+                                sharedTransitionScope = sharedTransitionScope,
+                                animatedVisibilityScope = this@AnimatedVisibility,
+                                viewModel = viewModel,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        val outDir = "build/outputs/roborazzi"
+        val decorView = composeRule.activity.window.decorView
+
+        composeRule.waitForIdle()
+        decorView.captureRoboImage("$outDir/06_light_dock_expanded.png")
+
+        composeRule.runOnUiThread {
+            showNowPlaying = true
+            Snapshot.sendApplyNotifications()
+        }
+        composeRule.waitForIdle()
+        decorView.captureRoboImage("$outDir/07_light_sheet_expanded.png")
+    }
 }
 
 @Composable
-private fun MockHomeFeedBackdrop(modifier: Modifier = Modifier) {
+private fun MockHomeFeedBackdrop(
+    modifier: Modifier = Modifier,
+    darkTheme: Boolean = true,
+) {
+    val bgColor = if (darkTheme) Color(0xFF0A0A0C) else Color(0xFFF7F7FA)
+    val fgColor = if (darkTheme) Color.White else Color(0xFF1C1C1E)
     Column(
         modifier = modifier
-            .background(Color(0xFF0A0A0C))
+            .background(bgColor)
             .padding(horizontal = 20.dp, vertical = 48.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp),
     ) {
@@ -185,13 +278,13 @@ private fun MockHomeFeedBackdrop(modifier: Modifier = Modifier) {
             text = "Home",
             style = MaterialTheme.typography.headlineLarge,
             fontWeight = FontWeight.Bold,
-            color = Color.White,
+            color = fgColor,
         )
         Text(
             text = "Top Picks for You",
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.SemiBold,
-            color = Color.White.copy(alpha = 0.85f),
+            color = fgColor.copy(alpha = 0.85f),
         )
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -221,7 +314,7 @@ private fun MockHomeFeedBackdrop(modifier: Modifier = Modifier) {
             text = "Recently Played",
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.SemiBold,
-            color = Color.White.copy(alpha = 0.85f),
+            color = fgColor.copy(alpha = 0.85f),
         )
         Row(
             modifier = Modifier.fillMaxWidth(),

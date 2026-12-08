@@ -19,6 +19,7 @@ val AppleMusicLightSurface = Color(0xFFF2F2F7)
 
 val LocalUiThemeStyle = staticCompositionLocalOf { UiThemeStyle.LiquidGlass }
 val LocalLiquidGlassAppearance = staticCompositionLocalOf { LiquidGlassAppearance.Clear }
+val LocalIsDarkTheme = staticCompositionLocalOf { true }
 
 private val DarkColorScheme = darkColorScheme(
     primary = AppleMusicPink,
@@ -53,9 +54,27 @@ fun AppleMusicTheme(
     CompositionLocalProvider(
         LocalUiThemeStyle provides themeStyle,
         LocalLiquidGlassAppearance provides glassAppearance,
+        LocalIsDarkTheme provides darkTheme,
     ) {
         MaterialTheme(
             colorScheme = colorScheme,
+            typography = AppleMusicTypography,
+            content = content,
+        )
+    }
+}
+
+/**
+ * Forces dark Liquid Glass chrome and dark-surface contrast tokens for always-dark
+ * artwork canvases (such as the full-screen Now Playing sheet), regardless of system theme.
+ */
+@Composable
+fun AppleMusicDarkSurfaceTheme(
+    content: @Composable () -> Unit,
+) {
+    CompositionLocalProvider(LocalIsDarkTheme provides true) {
+        MaterialTheme(
+            colorScheme = DarkColorScheme,
             typography = AppleMusicTypography,
             content = content,
         )

@@ -234,6 +234,7 @@ fun MediaDetailScreen(
         }
 
         // Floating iOS 26 Liquid Glass Top Bar
+        val glassContentColor = MaterialTheme.colorScheme.onSurface
         Row(
             modifier = Modifier
                 .align(Alignment.TopCenter)
@@ -247,7 +248,7 @@ fun MediaDetailScreen(
                 backdrop = backdrop,
                 icon = Icons.AutoMirrored.Rounded.ArrowBack,
                 contentDescription = "Back",
-                tint = Color.White,
+                tint = glassContentColor,
                 onClick = onBack,
                 size = 42.dp,
             )
@@ -255,7 +256,7 @@ fun MediaDetailScreen(
             LiquidGlassSurface(
                 backdrop = backdrop,
                 shape = CircleShape,
-                contentColor = Color.White,
+                contentColor = glassContentColor,
             ) {
                 Row(
                     modifier = Modifier.padding(horizontal = 4.dp),
@@ -268,7 +269,7 @@ fun MediaDetailScreen(
                         Icon(
                             imageVector = if (isAdded) Icons.Rounded.Check else Icons.Rounded.Add,
                             contentDescription = if (isAdded) "In Library" else "Add to Library",
-                            tint = if (isAdded) MaterialTheme.colorScheme.primary else Color.White,
+                            tint = if (isAdded) MaterialTheme.colorScheme.primary else glassContentColor,
                             modifier = Modifier.size(20.dp),
                         )
                     }
@@ -279,7 +280,7 @@ fun MediaDetailScreen(
                         Icon(
                             imageVector = Icons.Rounded.MoreHoriz,
                             contentDescription = "More options",
-                            tint = Color.White,
+                            tint = glassContentColor,
                             modifier = Modifier.size(20.dp),
                         )
                     }

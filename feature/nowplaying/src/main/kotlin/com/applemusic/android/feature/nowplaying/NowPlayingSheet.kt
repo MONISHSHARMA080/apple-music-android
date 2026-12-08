@@ -62,7 +62,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -78,6 +77,7 @@ import com.applemusic.android.core.designsystem.liquid.LiquidGlassSurface
 import com.applemusic.android.core.designsystem.liquid.NowPlayingTransitionKeys
 import com.applemusic.android.core.designsystem.liquid.optionalSharedBounds
 import com.applemusic.android.core.designsystem.liquid.optionalSharedElement
+import com.applemusic.android.core.designsystem.theme.AppleMusicDarkSurfaceTheme
 import com.applemusic.android.core.model.PlaybackStatus
 import com.applemusic.android.core.model.RepeatMode
 import com.kyant.backdrop.backdrops.layerBackdrop
@@ -117,27 +117,9 @@ fun NowPlayingSheet(
 
     val fullArtworkShape = RoundedCornerShape(22.dp)
     val compactArtworkShape = RoundedCornerShape(10.dp)
-    val titleSharedModifier = Modifier.optionalSharedBounds(
-        key = NowPlayingTransitionKeys.Title,
-        sharedTransitionScope = sharedTransitionScope,
-        animatedVisibilityScope = animatedVisibilityScope,
-        resizeMode = SharedTransitionScope.ResizeMode.scaleToBounds(
-            ContentScale.Fit,
-            Alignment.CenterStart,
-        ),
-        zIndexInOverlay = 2f,
-    )
-    val artistSharedModifier = Modifier.optionalSharedBounds(
-        key = NowPlayingTransitionKeys.Artist,
-        sharedTransitionScope = sharedTransitionScope,
-        animatedVisibilityScope = animatedVisibilityScope,
-        resizeMode = SharedTransitionScope.ResizeMode.scaleToBounds(
-            ContentScale.Fit,
-            Alignment.CenterStart,
-        ),
-        zIndexInOverlay = 2f,
-    )
+    val sheetClipShape = RoundedCornerShape(26.dp)
 
+    AppleMusicDarkSurfaceTheme {
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -146,7 +128,7 @@ fun NowPlayingSheet(
                 sharedTransitionScope = sharedTransitionScope,
                 animatedVisibilityScope = animatedVisibilityScope,
                 zIndexInOverlay = 1f,
-                clipShape = fullArtworkShape,
+                clipShape = sheetClipShape,
             )
             .graphicsLayer {
                 translationY = dragOffsetY
@@ -239,7 +221,6 @@ fun NowPlayingSheet(
                             color = Color.White,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
-                            modifier = titleSharedModifier,
                         )
                         Text(
                             text = song?.artistName ?: "Apple Music",
@@ -247,7 +228,7 @@ fun NowPlayingSheet(
                             color = Color.White.copy(alpha = 0.72f),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
-                            modifier = artistSharedModifier.clickable {
+                            modifier = Modifier.clickable {
                                 song?.artistName?.let {
                                     onDismiss()
                                     onOpenArtist(it)
@@ -451,7 +432,6 @@ fun NowPlayingSheet(
                             color = Color.White,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
-                            modifier = titleSharedModifier,
                         )
                         Text(
                             text = song?.artistName ?: "Apple Music",
@@ -459,7 +439,7 @@ fun NowPlayingSheet(
                             color = Color.White.copy(alpha = 0.74f),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
-                            modifier = artistSharedModifier.clickable {
+                            modifier = Modifier.clickable {
                                 song?.artistName?.let {
                                     onDismiss()
                                     onOpenArtist(it)
@@ -535,14 +515,7 @@ fun NowPlayingSheet(
                         imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
                         contentDescription = if (isPlaying) "Pause" else "Play",
                         tint = Color.White,
-                        modifier = Modifier
-                            .optionalSharedElement(
-                                key = NowPlayingTransitionKeys.PlayPause,
-                                sharedTransitionScope = sharedTransitionScope,
-                                animatedVisibilityScope = animatedVisibilityScope,
-                                zIndexInOverlay = 2f,
-                            )
-                            .size(54.dp),
+                        modifier = Modifier.size(54.dp),
                     )
                 }
                 IconButton(onClick = viewModel::skipToNext, modifier = Modifier.size(56.dp)) {
@@ -638,6 +611,7 @@ fun NowPlayingSheet(
                 }
             }
         }
+    }
     }
 }
 
