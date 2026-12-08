@@ -49,6 +49,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -78,6 +79,7 @@ import com.applemusic.android.core.designsystem.liquid.LiquidGlassSurface
 import com.applemusic.android.core.designsystem.liquid.NowPlayingTransitionKeys
 import com.applemusic.android.core.designsystem.liquid.optionalSharedBounds
 import com.applemusic.android.core.designsystem.liquid.optionalSharedElement
+import com.applemusic.android.core.designsystem.theme.LocalIsDarkTheme
 import com.applemusic.android.core.model.PlaybackStatus
 import com.applemusic.android.core.model.RepeatMode
 import com.kyant.backdrop.backdrops.layerBackdrop
@@ -115,6 +117,7 @@ fun NowPlayingSheet(
     val duration = snapshot.durationMs.coerceAtLeast(1L)
     val progress = (snapshot.positionMs.toFloat() / duration.toFloat()).coerceIn(0f, 1f)
 
+    val sheetContainerShape = RoundedCornerShape(24.dp)
     val fullArtworkShape = RoundedCornerShape(22.dp)
     val compactArtworkShape = RoundedCornerShape(10.dp)
     val titleSharedModifier = Modifier.optionalSharedBounds(
@@ -138,6 +141,7 @@ fun NowPlayingSheet(
         zIndexInOverlay = 2f,
     )
 
+    CompositionLocalProvider(LocalIsDarkTheme provides true) {
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -146,7 +150,8 @@ fun NowPlayingSheet(
                 sharedTransitionScope = sharedTransitionScope,
                 animatedVisibilityScope = animatedVisibilityScope,
                 zIndexInOverlay = 1f,
-                clipShape = fullArtworkShape,
+                clipShape = sheetContainerShape,
+                skipToLookaheadSize = true,
             )
             .graphicsLayer {
                 translationY = dragOffsetY
@@ -535,14 +540,7 @@ fun NowPlayingSheet(
                         imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
                         contentDescription = if (isPlaying) "Pause" else "Play",
                         tint = Color.White,
-                        modifier = Modifier
-                            .optionalSharedElement(
-                                key = NowPlayingTransitionKeys.PlayPause,
-                                sharedTransitionScope = sharedTransitionScope,
-                                animatedVisibilityScope = animatedVisibilityScope,
-                                zIndexInOverlay = 2f,
-                            )
-                            .size(54.dp),
+                        modifier = Modifier.size(54.dp),
                     )
                 }
                 IconButton(onClick = viewModel::skipToNext, modifier = Modifier.size(56.dp)) {
@@ -638,6 +636,7 @@ fun NowPlayingSheet(
                 }
             }
         }
+    }
     }
 }
 
