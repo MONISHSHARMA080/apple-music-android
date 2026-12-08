@@ -12,6 +12,7 @@ import com.apple.android.music.playback.model.PlayerQueueItem
 import com.apple.android.music.playback.queue.CatalogPlaybackQueueItemProvider
 import com.apple.android.sdk.authentication.TokenProvider
 import com.applemusic.android.core.model.AudioQuality
+import com.applemusic.android.core.model.AutoMixEffectStyle
 import com.applemusic.android.core.model.PlaybackSnapshot
 import com.applemusic.android.core.model.PlaybackStatus
 import com.applemusic.android.core.model.RepeatMode
@@ -48,9 +49,9 @@ class MusicKitPlaybackController @Inject constructor(
     private val _snapshot = MutableStateFlow(PlaybackSnapshot())
     override val snapshot: StateFlow<PlaybackSnapshot> = _snapshot.asStateFlow()
 
-    override fun playSong(song: Song) = playQueue(listOf(song), 0)
+    override fun playSong(song: Song) = playQueue(listOf(song), 0, isAlbumPlayback = false)
 
-    override fun playQueue(songs: List<Song>, startIndex: Int) {
+    override fun playQueue(songs: List<Song>, startIndex: Int, isAlbumPlayback: Boolean) {
         if (songs.isEmpty()) return
         val safeIndex = startIndex.coerceIn(0, songs.lastIndex)
         val ids = songs.map { it.id }.toTypedArray()
@@ -68,6 +69,7 @@ class MusicKitPlaybackController @Inject constructor(
                 status = PlaybackStatus.Loading,
                 durationMs = startSong.durationMs,
                 positionMs = 0L,
+                isAlbumPlayback = isAlbumPlayback,
             )
         }
     }
@@ -144,6 +146,10 @@ class MusicKitPlaybackController @Inject constructor(
 
     override fun toggleAutoMix() {
         _snapshot.update { it.copy(isAutoMixEnabled = !it.isAutoMixEnabled) }
+    }
+
+    override fun setAutoMixEffectStyle(style: AutoMixEffectStyle) {
+        _snapshot.update { it.copy(autoMixEffectStyle = style) }
     }
 
     override fun setVolume(volume: Float) {

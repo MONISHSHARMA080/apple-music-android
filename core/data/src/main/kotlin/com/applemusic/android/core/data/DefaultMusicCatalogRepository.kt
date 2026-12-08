@@ -63,13 +63,15 @@ class DefaultMusicCatalogRepository @Inject constructor(
     override suspend fun loadLibraryAlbums(): List<Album> = SampleCatalog.albums
 
     override suspend fun loadLibraryArtists(): List<ArtistProfile> =
-        SampleCatalog.albums.map { album ->
+        SampleCatalog.albums.mapIndexed { idx, album ->
             ArtistProfile(
                 id = "artist-${album.artistName.lowercase().replace(" ", "-")}",
                 name = album.artistName,
                 genre = "Electronic · Spatial Audio",
                 bio = "${album.artistName} crafts atmospheric Dolby Atmos records.",
                 artwork = album.artwork,
+                accentColorArgb = SampleCatalog.artistAccentPalette[idx % SampleCatalog.artistAccentPalette.size],
+                featuredSpotlightTitle = "Featured · ${album.title}",
                 latestRelease = album,
             )
         }
@@ -89,12 +91,14 @@ class DefaultMusicCatalogRepository @Inject constructor(
 
         if (remote.isNotEmpty()) return remote
 
+        val isFriendsMix = collectionId == "m0" || collectionTitle.contains("Friends", ignoreCase = true)
         return SampleCatalog.songs.mapIndexed { idx, base ->
             base.copy(
                 id = "$collectionId-${base.id}",
                 albumName = collectionTitle,
-                artistName = if (collectionArtist == "Your Library") base.artistName else collectionArtist,
+                artistName = if (collectionArtist == "Your Library" || isFriendsMix) base.artistName else collectionArtist,
                 durationMs = base.durationMs + idx * 4_000L,
+                listenerBadge = if (isFriendsMix) SampleCatalog.friendBadges[idx % SampleCatalog.friendBadges.size] else null,
             )
         }
     }
@@ -131,6 +135,7 @@ class DefaultMusicCatalogRepository @Inject constructor(
                 ),
             )
         }
+        val accentIndex = (normalized.hashCode() and Int.MAX_VALUE) % SampleCatalog.artistAccentPalette.size
 
         return ArtistProfile(
             id = "artist-${normalized.lowercase().replace(" ", "-")}",
@@ -138,6 +143,8 @@ class DefaultMusicCatalogRepository @Inject constructor(
             genre = "Electronic · Spatial Audio",
             bio = "$normalized blends atmospheric synth textures, intimate vocals, and studio-grade Dolby Atmos production crafted for immersive listening.",
             artwork = albums.firstOrNull()?.artwork,
+            accentColorArgb = SampleCatalog.artistAccentPalette[accentIndex],
+            featuredSpotlightTitle = "Artist Pick · ${albums.firstOrNull()?.title ?: "Spatial Sessions"}",
             latestRelease = albums.firstOrNull(),
             topSongs = topSongs,
             albums = albums,
@@ -208,6 +215,22 @@ class DefaultMusicCatalogRepository @Inject constructor(
 }
 
 private object SampleCatalog {
+    val artistAccentPalette = listOf(
+        0xFFFA233BL,
+        0xFF5E5CE6L,
+        0xFF30D158L,
+        0xFFFF9F0AL,
+    )
+
+    val friendBadges = listOf(
+        "Aarav is listening",
+        "Priya played this",
+        "Rohan & 2 friends",
+        "Ananya favorited",
+        "Kabir is listening",
+        "Meera played this",
+    )
+
     val songs = listOf(
         Song("s1", "Midnight Resonance", "Luna & The Waves", "Glass Horizon", 218_000L, supportsLossless = true, supportsDolbyAtmos = true),
         Song("s2", "Velvet Skyline", "Kairo Vance", "Afterglow", 194_000L, supportsLossless = true, supportsDolbyAtmos = true),
@@ -232,6 +255,7 @@ private object SampleCatalog {
     )
 
     val madeForYou = listOf(
+        Playlist("m0", "Friends Mix", "Made for You", "The best of what your friends are listening to. Updated every Thursday."),
         Playlist("m1", "Favorites Mix", "Made for You", "Updated every Tuesday with tracks you love."),
         Playlist("m2", "New Music Mix", "Made for You", "Fresh releases picked just for your taste."),
         Playlist("m3", "Chill Mix", "Made for You", "Laid-back tracks tailored to your library."),

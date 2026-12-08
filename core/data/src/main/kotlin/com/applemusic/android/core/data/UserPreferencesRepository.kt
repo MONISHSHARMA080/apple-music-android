@@ -5,11 +5,13 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.applemusic.android.core.model.AudioQuality
 import com.applemusic.android.core.model.LiquidGlassAppearance
+import com.applemusic.android.core.model.LiquidGlassConfig
 import com.applemusic.android.core.model.UiThemeStyle
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
@@ -33,6 +35,35 @@ class UserPreferencesRepository @Inject constructor(
     val liquidGlassAppearance: Flow<LiquidGlassAppearance> = context.userPrefsDataStore.data.map { prefs ->
         val raw = prefs[KEY_GLASS_APPEARANCE]
         runCatching { raw?.let(LiquidGlassAppearance::valueOf) }.getOrNull() ?: LiquidGlassAppearance.Clear
+    }
+
+    /** iOS 27 continuous Liquid Glass transparency level: 0f = Ultra Clear, 0.5f = Default, 1f = Tinted. */
+    val liquidGlassTintLevel: Flow<Float> = context.userPrefsDataStore.data.map { prefs ->
+        prefs[KEY_GLASS_TINT_LEVEL] ?: when (prefs[KEY_GLASS_APPEARANCE]) {
+            LiquidGlassAppearance.Tinted.name -> 0.85f
+            else -> 0.5f
+        }
+    }
+
+    val reduceTransparencyEnabled: Flow<Boolean> = context.userPrefsDataStore.data.map { prefs ->
+        prefs[KEY_REDUCE_TRANSPARENCY] ?: false
+    }
+
+    val increaseContrastEnabled: Flow<Boolean> = context.userPrefsDataStore.data.map { prefs ->
+        prefs[KEY_INCREASE_CONTRAST] ?: false
+    }
+
+    val liquidGlassConfig: Flow<LiquidGlassConfig> = context.userPrefsDataStore.data.map { prefs ->
+        val tint = prefs[KEY_GLASS_TINT_LEVEL] ?: when (prefs[KEY_GLASS_APPEARANCE]) {
+            LiquidGlassAppearance.Tinted.name -> 0.85f
+            else -> 0.5f
+        }
+        LiquidGlassConfig(
+            tintLevel = tint.coerceIn(0f, 1f),
+            reduceTransparency = prefs[KEY_REDUCE_TRANSPARENCY] ?: false,
+            increaseContrast = prefs[KEY_INCREASE_CONTRAST] ?: false,
+            reduceMotion = prefs[KEY_REDUCE_MOTION] ?: false,
+        )
     }
 
     val preferredAudioQuality: Flow<AudioQuality> = context.userPrefsDataStore.data.map { prefs ->
@@ -65,7 +96,30 @@ class UserPreferencesRepository @Inject constructor(
     }
 
     suspend fun setLiquidGlassAppearance(appearance: LiquidGlassAppearance) {
-        context.userPrefsDataStore.edit { it[KEY_GLASS_APPEARANCE] = appearance.name }
+        context.userPrefsDataStore.edit {
+            it[KEY_GLASS_APPEARANCE] = appearance.name
+            it[KEY_GLASS_TINT_LEVEL] = if (appearance == LiquidGlassAppearance.Tinted) 0.85f else 0.2f
+        }
+    }
+
+    suspend fun setLiquidGlassTintLevel(level: Float) {
+        val clamped = level.coerceIn(0f, 1f)
+        context.userPrefsDataStore.edit {
+            it[KEY_GLASS_TINT_LEVEL] = clamped
+            it[KEY_GLASS_APPEARANCE] = if (clamped >= 0.65f) {
+                LiquidGlassAppearance.Tinted.name
+            } else {
+                LiquidGlassAppearance.Clear.name
+            }
+        }
+    }
+
+    suspend fun setReduceTransparencyEnabled(enabled: Boolean) {
+        context.userPrefsDataStore.edit { it[KEY_REDUCE_TRANSPARENCY] = enabled }
+    }
+
+    suspend fun setIncreaseContrastEnabled(enabled: Boolean) {
+        context.userPrefsDataStore.edit { it[KEY_INCREASE_CONTRAST] = enabled }
     }
 
     suspend fun setPreferredAudioQuality(quality: AudioQuality) {
@@ -101,12 +155,15 @@ class UserPreferencesRepository @Inject constructor(
     private companion object {
         val KEY_THEME_STYLE = stringPreferencesKey("ui_theme_style")
         val KEY_GLASS_APPEARANCE = stringPreferencesKey("liquid_glass_appearance")
+        val KEY_GLASS_TINT_LEVEL = floatPreferencesKey("liquid_glass_tint_level")
+        val KEY_REDUCE_TRANSPARENCY = booleanPreferencesKey("reduce_transparency_enabled")
+        val KEY_INCREASE_CONTRAST = booleanPreferencesKey("increase_contrast_enabled")
         val KEY_AUDIO_QUALITY = stringPreferencesKey("audio_quality")
         val KEY_SOUND_CHECK = booleanPreferencesKey("sound_check_enabled")
         val KEY_ANIMATED_ART = booleanPreferencesKey("animated_artwork_enabled")
         val KEY_REDUCE_MOTION = booleanPreferencesKey("reduce_motion_enabled")
         val KEY_PINNED_IDS = stringSetPreferencesKey("pinned_library_ids")
         val KEY_FAVORITE_IDS = stringSetPreferencesKey("favorite_item_ids")
-        val DEFAULT_PINNED_IDS = setOf("m1", "m2", "m3")
+        val DEFAULT_PINNED_IDS = setOf("m0", "m1", "m2")
     }
 }

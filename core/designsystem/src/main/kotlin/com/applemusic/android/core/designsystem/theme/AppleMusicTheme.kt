@@ -8,7 +8,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
-import com.applemusic.android.core.model.LiquidGlassAppearance
+import com.applemusic.android.core.model.LiquidGlassConfig
 import com.applemusic.android.core.model.UiThemeStyle
 
 val AppleMusicPink = Color(0xFFFA233B)
@@ -18,8 +18,7 @@ val AppleMusicLightBackground = Color(0xFFFFFFFF)
 val AppleMusicLightSurface = Color(0xFFF2F2F7)
 
 val LocalUiThemeStyle = staticCompositionLocalOf { UiThemeStyle.LiquidGlass }
-val LocalLiquidGlassAppearance = staticCompositionLocalOf { LiquidGlassAppearance.Clear }
-val LocalReduceMotion = staticCompositionLocalOf { false }
+val LocalLiquidGlassConfig = staticCompositionLocalOf { LiquidGlassConfig() }
 
 private val DarkColorScheme = darkColorScheme(
     primary = AppleMusicPink,
@@ -47,15 +46,13 @@ private val LightColorScheme = lightColorScheme(
 fun AppleMusicTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     themeStyle: UiThemeStyle = UiThemeStyle.LiquidGlass,
-    glassAppearance: LiquidGlassAppearance = LiquidGlassAppearance.Clear,
-    reduceMotion: Boolean = false,
+    glassConfig: LiquidGlassConfig = LiquidGlassConfig(),
     content: @Composable () -> Unit,
 ) {
     val colorScheme = if (darkTheme) DarkColorScheme else LightColorScheme
     CompositionLocalProvider(
         LocalUiThemeStyle provides themeStyle,
-        LocalLiquidGlassAppearance provides glassAppearance,
-        LocalReduceMotion provides reduceMotion,
+        LocalLiquidGlassConfig provides glassConfig,
     ) {
         MaterialTheme(
             colorScheme = colorScheme,

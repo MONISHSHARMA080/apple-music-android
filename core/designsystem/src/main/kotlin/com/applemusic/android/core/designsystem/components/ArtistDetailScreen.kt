@@ -21,6 +21,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -51,6 +52,12 @@ import com.applemusic.android.core.model.Song
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 
+/**
+ * Apple Music iOS 27 Reimagined Artist Page:
+ * - Fullscreen artist-tinted color background complementing the header artwork
+ * - Custom artist brand accent color for Play/Shuffle controls & spotlight pill
+ * - Curated Featured Content spotlight banner at the top of the page
+ */
 @Composable
 fun ArtistDetailScreen(
     artist: ArtistProfile,
@@ -65,13 +72,29 @@ fun ArtistDetailScreen(
     modifier: Modifier = Modifier,
 ) {
     val backdrop = rememberLayerBackdrop()
+    val artistAccent = artist.accentColorArgb?.let { Color(it) } ?: MaterialTheme.colorScheme.primary
 
     Box(modifier = modifier.fillMaxSize()) {
+        // iOS 27 fullscreen color wash complementing the artist header image
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.background)
+                .background(
+                    Brush.verticalGradient(
+                        colors = listOf(
+                            artistAccent.copy(alpha = 0.28f),
+                            artistAccent.copy(alpha = 0.12f),
+                            MaterialTheme.colorScheme.background,
+                        ),
+                    ),
+                ),
+        )
+
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .layerBackdrop(backdrop)
-                .background(MaterialTheme.colorScheme.background),
+                .layerBackdrop(backdrop),
             contentPadding = PaddingValues(bottom = 190.dp),
             verticalArrangement = Arrangement.spacedBy(24.dp),
         ) {
@@ -79,7 +102,7 @@ fun ArtistDetailScreen(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(390.dp),
+                        .height(410.dp),
                 ) {
                     ArtworkImage(
                         seedId = artist.id,
@@ -96,10 +119,10 @@ fun ArtistDetailScreen(
                             .background(
                                 Brush.verticalGradient(
                                     colors = listOf(
-                                        Color.Black.copy(alpha = 0.25f),
+                                        Color.Black.copy(alpha = 0.24f),
                                         Color.Transparent,
-                                        MaterialTheme.colorScheme.background.copy(alpha = 0.85f),
-                                        MaterialTheme.colorScheme.background,
+                                        artistAccent.copy(alpha = 0.35f),
+                                        MaterialTheme.colorScheme.background.copy(alpha = 0.92f),
                                     ),
                                 ),
                             ),
@@ -112,6 +135,32 @@ fun ArtistDetailScreen(
                             .padding(horizontal = 20.dp, vertical = 14.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
+                        artist.featuredSpotlightTitle?.let { spotlight ->
+                            Surface(
+                                shape = CircleShape,
+                                color = artistAccent.copy(alpha = 0.28f),
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.AutoAwesome,
+                                        contentDescription = null,
+                                        tint = Color.White,
+                                        modifier = Modifier.size(13.dp),
+                                    )
+                                    Text(
+                                        text = spotlight.uppercase(),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = Color.White,
+                                        fontWeight = FontWeight.Bold,
+                                    )
+                                }
+                            }
+                        }
+
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.Bottom,
@@ -121,7 +170,7 @@ fun ArtistDetailScreen(
                                 Text(
                                     text = artist.genre.uppercase(),
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = Color.White.copy(alpha = 0.78f),
+                                    color = Color.White.copy(alpha = 0.8f),
                                     fontWeight = FontWeight.SemiBold,
                                 )
                                 Text(
@@ -139,7 +188,7 @@ fun ArtistDetailScreen(
                                 icon = Icons.Rounded.PlayArrow,
                                 contentDescription = "Play ${artist.name}",
                                 tint = Color.White,
-                                tintSurfaceOverride = MaterialTheme.colorScheme.primary.copy(alpha = 0.92f),
+                                tintSurfaceOverride = artistAccent.copy(alpha = 0.92f),
                                 onClick = onPlayTopSongs,
                                 size = 50.dp,
                                 iconSize = 28.dp,
@@ -150,7 +199,7 @@ fun ArtistDetailScreen(
                             backdrop = backdrop,
                             label = "Shuffle",
                             icon = Icons.Rounded.Shuffle,
-                            contentColor = MaterialTheme.colorScheme.primary,
+                            contentColor = artistAccent,
                             onClick = onShuffleTopSongs,
                             modifier = Modifier.fillMaxWidth(),
                         )
@@ -164,12 +213,12 @@ fun ArtistDetailScreen(
                         modifier = Modifier.padding(horizontal = 20.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        SectionHeader(title = "Latest Release", showChevron = false)
+                        SectionHeader(title = "Featured Release", showChevron = false)
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(16.dp))
-                                .background(MaterialTheme.colorScheme.surface)
+                                .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.85f))
                                 .clickable { onOpenAlbum(latest) }
                                 .padding(12.dp),
                             verticalAlignment = Alignment.CenterVertically,
@@ -189,7 +238,7 @@ fun ArtistDetailScreen(
                                 Text(
                                     text = "${latest.releaseYear ?: 2026} · ALBUM",
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.primary,
+                                    color = artistAccent,
                                     fontWeight = FontWeight.Bold,
                                 )
                                 Text(
@@ -255,7 +304,6 @@ fun ArtistDetailScreen(
                 }
             }
 
-            // iOS 26.4 / 26.7 On Tour & Upcoming Concerts
             if (artist.concerts.isNotEmpty()) {
                 item {
                     SectionHeader(
@@ -281,7 +329,7 @@ fun ArtistDetailScreen(
                     SectionHeader(title = "About ${artist.name}", showChevron = false)
                     Surface(
                         shape = RoundedCornerShape(16.dp),
-                        color = MaterialTheme.colorScheme.surface,
+                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.85f),
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Text(
@@ -329,7 +377,7 @@ fun ArtistDetailScreen(
                         Icon(
                             imageVector = if (isFavorited) Icons.Rounded.Star else Icons.Rounded.StarOutline,
                             contentDescription = "Favorite Artist",
-                            tint = if (isFavorited) MaterialTheme.colorScheme.primary else Color.White,
+                            tint = if (isFavorited) artistAccent else Color.White,
                             modifier = Modifier.size(20.dp),
                         )
                     }

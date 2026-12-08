@@ -4,7 +4,7 @@ import kotlinx.serialization.Serializable
 
 @Serializable
 enum class UiThemeStyle {
-    /** iOS 26 Liquid Glass via Kyant0 Backdrop real-time lensing/refraction. */
+    /** iOS 27 Liquid Glass via Kyant0 Backdrop real-time lensing/refraction. */
     LiquidGlass,
 
     /** Reserved for a future milestone when explicitly requested. */
@@ -12,12 +12,32 @@ enum class UiThemeStyle {
 }
 
 /**
- * Mirrors Apple's Liquid Glass appearance setting: Clear (high translucency) vs Tinted (higher legibility).
+ * Legacy preset mapping kept for compatibility alongside iOS 27's continuous transparency slider.
  */
 @Serializable
 enum class LiquidGlassAppearance {
     Clear,
     Tinted,
+}
+
+/**
+ * iOS 27 Liquid Glass configuration:
+ * - tintLevel: 0.0f (Ultra Clear) -> 0.5f (Apple Default) -> 1.0f (Fully Tinted)
+ * - reduceTransparency & increaseContrast: separate accessibility overrides per iOS 27 HIG
+ */
+@Serializable
+data class LiquidGlassConfig(
+    val tintLevel: Float = 0.5f,
+    val reduceTransparency: Boolean = false,
+    val increaseContrast: Boolean = false,
+    val reduceMotion: Boolean = false,
+)
+
+@Serializable
+enum class AutoMixEffectStyle(val label: String) {
+    Dynamic("Dynamic"),
+    LoopAndReverb("Loop & Reverb"),
+    DelayBlend("Delay Blend"),
 }
 
 @Serializable
@@ -70,6 +90,8 @@ data class Song(
     val isExplicit: Boolean = false,
     val supportsLossless: Boolean = false,
     val supportsDolbyAtmos: Boolean = false,
+    /** iOS 27 Friends playlist attribution (e.g. "Aarav is listening"). */
+    val listenerBadge: String? = null,
 )
 
 @Serializable
@@ -126,6 +148,10 @@ data class ArtistProfile(
     val genre: String,
     val bio: String,
     val artwork: Artwork? = null,
+    /** iOS 27 Reimagined Artist Pages: custom artist button & page accent color. */
+    val accentColorArgb: Long? = null,
+    /** iOS 27 Reimagined Artist Pages: curated featured content spotlight label. */
+    val featuredSpotlightTitle: String? = null,
     val latestRelease: Album? = null,
     val topSongs: List<Song> = emptyList(),
     val albums: List<Album> = emptyList(),
@@ -143,5 +169,11 @@ data class PlaybackSnapshot(
     val isShuffleEnabled: Boolean = false,
     val repeatMode: RepeatMode = RepeatMode.Off,
     val isAutoMixEnabled: Boolean = true,
+    /** iOS 27 Enhanced AutoMix: disabled by default during album playback so albums play as intended. */
+    val isAlbumPlayback: Boolean = false,
+    val autoMixEffectStyle: AutoMixEffectStyle = AutoMixEffectStyle.Dynamic,
     val volume: Float = 0.72f,
-)
+) {
+    val isAutoMixEffectivelyActive: Boolean
+        get() = isAutoMixEnabled && !isAlbumPlayback
+}

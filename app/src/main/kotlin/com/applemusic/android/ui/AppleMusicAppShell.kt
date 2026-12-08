@@ -3,30 +3,13 @@ package com.applemusic.android.ui
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.ChevronRight
-import androidx.compose.material.icons.rounded.Person
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -37,7 +20,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
@@ -49,12 +31,11 @@ import androidx.navigation3.ui.NavDisplay
 import com.applemusic.android.core.data.MusicCatalogRepository
 import com.applemusic.android.core.data.UserPreferencesRepository
 import com.applemusic.android.core.designsystem.components.ArtistDetailScreen
-import com.applemusic.android.core.designsystem.components.ArtworkImage
+import com.applemusic.android.core.designsystem.components.ArtistsDirectoryScreen
 import com.applemusic.android.core.designsystem.components.MediaDetailScreen
 import com.applemusic.android.core.designsystem.components.PlaylistPlaygroundSheet
 import com.applemusic.android.core.designsystem.components.SongActionSheet
 import com.applemusic.android.core.designsystem.liquid.LiquidBottomDock
-import com.applemusic.android.core.designsystem.liquid.LiquidGlassCircleButton
 import com.applemusic.android.core.designsystem.liquid.LiquidTabItem
 import com.applemusic.android.core.model.ArtistProfile
 import com.applemusic.android.core.model.Song
@@ -119,6 +100,12 @@ fun AppleMusicAppShell(
         }
     }
 
+    val popBack: () -> Unit = {
+        if (currentBackStack.size > 1) {
+            currentBackStack.removeAt(currentBackStack.lastIndex)
+        }
+    }
+
     val openArtist: (String) -> Unit = { artistName ->
         tabBarMinimized = false
         currentBackStack.add(ArtistDetailRoute(artistName))
@@ -157,11 +144,7 @@ fun AppleMusicAppShell(
         ) {
             NavDisplay(
                 backStack = currentBackStack,
-                onBack = {
-                    if (currentBackStack.size > 1) {
-                        currentBackStack.removeAt(currentBackStack.lastIndex)
-                    }
-                },
+                onBack = popBack,
                 entryProvider = entryProvider {
                     entry<AppleMusicTab.Home> {
                         HomeScreen(
@@ -182,20 +165,15 @@ fun AppleMusicAppShell(
                     entry<AppleMusicTab.Search> { SearchScreen(onOpenDetail = openDetail) }
                     entry<ArtistsDirectoryRoute> {
                         var artists by remember { mutableStateOf<List<ArtistProfile>>(emptyList()) }
-                        LaunchedEffect(Unit) {
-                            artists = catalogRepository.loadLibraryArtists()
-                        }
+                        LaunchedEffect(Unit) { artists = catalogRepository.loadLibraryArtists() }
                         ArtistsDirectoryScreen(
                             artists = artists,
-                            onBack = {
-                                if (currentBackStack.size > 1) {
-                                    currentBackStack.removeAt(currentBackStack.lastIndex)
-                                }
-                            },
+                            onBack = popBack,
                             onSelectArtist = { openArtist(it.name) },
                         )
                     }
                     entry<MediaDetailRoute> { detail ->
+                        val isAlbum = detail.metadata.startsWith("ALBUM", ignoreCase = true)
                         var tracks by remember(detail.id) { mutableStateOf<List<Song>>(emptyList()) }
                         LaunchedEffect(detail.id) {
                             tracks = catalogRepository.loadCollectionTracks(
@@ -211,22 +189,19 @@ fun AppleMusicAppShell(
                             metadata = detail.metadata,
                             artwork = tracks.firstOrNull()?.artwork,
                             tracks = tracks,
+                            isAlbum = isAlbum,
                             isPinned = detail.id in pinnedIds,
                             onTogglePin = { scope.launch { preferencesRepository.togglePin(detail.id) } },
                             onTrackMoreClick = { song -> actionSheetSong = song },
-                            onBack = {
-                                if (currentBackStack.size > 1) {
-                                    currentBackStack.removeAt(currentBackStack.lastIndex)
-                                }
-                            },
-                            onPlayAll = { playbackController.playQueue(tracks, 0) },
+                            onBack = popBack,
+                            onPlayAll = { playbackController.playQueue(tracks, 0, isAlbumPlayback = isAlbum) },
                             onShuffleAll = {
                                 playbackController.toggleShuffle()
-                                playbackController.playQueue(tracks.shuffled(), 0)
+                                playbackController.playQueue(tracks.shuffled(), 0, isAlbumPlayback = isAlbum)
                             },
                             onPlayTrack = { clicked ->
                                 val idx = tracks.indexOfFirst { it.id == clicked.id }.coerceAtLeast(0)
-                                playbackController.playQueue(tracks, idx)
+                                playbackController.playQueue(tracks, idx, isAlbumPlayback = isAlbum)
                             },
                             onArtistClick = if (detail.subtitle != "Apple Music" && detail.subtitle != "Your Library") {
                                 openArtist
@@ -236,9 +211,7 @@ fun AppleMusicAppShell(
                         )
                     }
                     entry<ArtistDetailRoute> { route ->
-                        var profile by remember(route.artistName) {
-                            mutableStateOf<ArtistProfile?>(null)
-                        }
+                        var profile by remember(route.artistName) { mutableStateOf<ArtistProfile?>(null) }
                         LaunchedEffect(route.artistName) {
                             profile = catalogRepository.loadArtistProfile(route.artistName)
                         }
@@ -250,11 +223,7 @@ fun AppleMusicAppShell(
                                     scope.launch { preferencesRepository.toggleFavorite(artist.id) }
                                 },
                                 onTrackMoreClick = { song -> actionSheetSong = song },
-                                onBack = {
-                                    if (currentBackStack.size > 1) {
-                                        currentBackStack.removeAt(currentBackStack.lastIndex)
-                                    }
-                                },
+                                onBack = popBack,
                                 onPlayTopSongs = { playbackController.playQueue(artist.topSongs, 0) },
                                 onShuffleTopSongs = {
                                     playbackController.toggleShuffle()
@@ -360,80 +329,5 @@ fun AppleMusicAppShell(
                 },
             )
         }
-    }
-}
-
-@Composable
-private fun ArtistsDirectoryScreen(
-    artists: List<ArtistProfile>,
-    onBack: () -> Unit,
-    onSelectArtist: (ArtistProfile) -> Unit,
-) {
-    val backdrop = rememberLayerBackdrop()
-    Box(modifier = Modifier.fillMaxSize()) {
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .layerBackdrop(backdrop)
-                .statusBarsPadding(),
-            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 64.dp, bottom = 190.dp),
-        ) {
-            item {
-                Text(
-                    text = "Artists",
-                    style = MaterialTheme.typography.displaySmall,
-                    modifier = Modifier.padding(bottom = 16.dp),
-                )
-            }
-            items(artists, key = { it.id }) { artist ->
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { onSelectArtist(artist) }
-                        .padding(vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(14.dp),
-                ) {
-                    ArtworkImage(
-                        seedId = artist.id,
-                        artwork = artist.artwork,
-                        contentDescription = artist.name,
-                        sizePx = 160,
-                        fallbackIcon = Icons.Rounded.Person,
-                        fallbackIconSize = 24.dp,
-                        modifier = Modifier
-                            .size(52.dp)
-                            .clip(CircleShape),
-                    )
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(text = artist.name, style = MaterialTheme.typography.titleMedium)
-                        Text(
-                            text = artist.genre,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    Icon(
-                        imageVector = Icons.Rounded.ChevronRight,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f))
-            }
-        }
-
-        LiquidGlassCircleButton(
-            backdrop = backdrop,
-            icon = Icons.AutoMirrored.Rounded.ArrowBack,
-            contentDescription = "Back",
-            tint = MaterialTheme.colorScheme.primary,
-            onClick = onBack,
-            size = 42.dp,
-            modifier = Modifier
-                .align(Alignment.TopStart)
-                .statusBarsPadding()
-                .padding(horizontal = 16.dp, vertical = 10.dp),
-        )
     }
 }

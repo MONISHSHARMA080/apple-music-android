@@ -20,6 +20,7 @@ import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.ConfirmationNumber
 import androidx.compose.material.icons.rounded.Explicit
 import androidx.compose.material.icons.rounded.MoreHoriz
+import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Radio
 import androidx.compose.material3.Icon
@@ -259,6 +260,28 @@ fun SongListRow(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
+            // iOS 27 Friends playlist listener attribution
+            song.listenerBadge?.let { badge ->
+                Spacer(modifier = Modifier.height(2.dp))
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Person,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(12.dp),
+                    )
+                    Text(
+                        text = badge,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
         }
 
         if (onMoreClick != null) {
@@ -414,9 +437,6 @@ fun LiveRadioCard(
     }
 }
 
-/**
- * Apple Music iOS 26.4 / 26.7 Concerts card showing nearby shows & venue details.
- */
 @Composable
 fun ConcertCard(
     concert: ConcertEvent,

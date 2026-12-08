@@ -6,7 +6,8 @@ import com.applemusic.android.core.auth.MusicAuthRepository
 import com.applemusic.android.core.auth.MusicAuthState
 import com.applemusic.android.core.data.UserPreferencesRepository
 import com.applemusic.android.core.model.AudioQuality
-import com.applemusic.android.core.model.LiquidGlassAppearance
+import com.applemusic.android.core.model.AutoMixEffectStyle
+import com.applemusic.android.core.model.LiquidGlassConfig
 import com.applemusic.android.core.model.PlaybackSnapshot
 import com.applemusic.android.core.model.Song
 import com.applemusic.android.core.model.UiThemeStyle
@@ -30,6 +31,8 @@ enum class NowPlayingOverlayMode {
 data class LyricLine(
     val timestampMs: Long,
     val text: String,
+    val pronunciation: String,
+    val translation: String,
 )
 
 @HiltViewModel
@@ -59,12 +62,12 @@ class NowPlayingViewModel @Inject constructor(
     val overlayMode: StateFlow<NowPlayingOverlayMode> = _overlayMode.asStateFlow()
 
     val sampleLyrics: List<LyricLine> = listOf(
-        LyricLine(0L, "Refracting light across the midnight glass"),
-        LyricLine(24_000L, "Every frequency echoes in spatial sound"),
-        LyricLine(48_000L, "City silhouettes dissolve into the bassline"),
-        LyricLine(76_000L, "Hold the rhythm while the horizon glows"),
-        LyricLine(108_000L, "Lossless clarity in every quiet breath"),
-        LyricLine(142_000L, "Drift into the afterglow until dawn"),
+        LyricLine(0L, "Refracting light across the midnight glass", "ri-FRAK-ting lyt uh-KROS thuh MID-nyt glas", "Bending light over the midnight skyline"),
+        LyricLine(24_000L, "Every frequency echoes in spatial sound", "EV-ree FREE-kwen-see EK-ohz in SPAY-shul sownd", "Every tone resonates in 360-degree space"),
+        LyricLine(48_000L, "City silhouettes dissolve into the bassline", "SIT-ee sil-oo-ETS dih-ZOLV in-too thuh BAYS-lyn", "The skyline fades into the rhythm"),
+        LyricLine(76_000L, "Hold the rhythm while the horizon glows", "hohld thuh RITH-um wyl thuh huh-RY-zun glohz", "Stay in tempo as the horizon shines"),
+        LyricLine(108_000L, "Lossless clarity in every quiet breath", "LOS-les KLAIR-ih-tee in EV-ree KWY-et breth", "Pure studio detail in every whisper"),
+        LyricLine(142_000L, "Drift into the afterglow until dawn", "drift IN-too thuh AF-ter-gloh un-TIL dawn", "Float into the morning light"),
     )
 
     fun toggleMode(target: NowPlayingOverlayMode) {
@@ -88,6 +91,7 @@ class NowPlayingViewModel @Inject constructor(
     fun toggleShuffle() = playbackController.toggleShuffle()
     fun cycleRepeatMode() = playbackController.cycleRepeatMode()
     fun toggleAutoMix() = playbackController.toggleAutoMix()
+    fun setAutoMixEffectStyle(style: AutoMixEffectStyle) = playbackController.setAutoMixEffectStyle(style)
     fun setVolume(volume: Float) = playbackController.setVolume(volume)
     fun playFromQueue(song: Song) = playbackController.playSong(song)
 }
@@ -115,11 +119,11 @@ class AccountViewModel @Inject constructor(
             initialValue = UiThemeStyle.LiquidGlass,
         )
 
-    val liquidGlassAppearance: StateFlow<LiquidGlassAppearance> =
-        preferencesRepository.liquidGlassAppearance.stateIn(
+    val liquidGlassConfig: StateFlow<LiquidGlassConfig> =
+        preferencesRepository.liquidGlassConfig.stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5_000),
-            initialValue = LiquidGlassAppearance.Clear,
+            initialValue = LiquidGlassConfig(),
         )
 
     val soundCheckEnabled: StateFlow<Boolean> =
@@ -136,13 +140,6 @@ class AccountViewModel @Inject constructor(
             initialValue = true,
         )
 
-    val reduceMotionEnabled: StateFlow<Boolean> =
-        preferencesRepository.reduceMotionEnabled.stateIn(
-            scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(5_000),
-            initialValue = false,
-        )
-
     fun selectAudioQuality(quality: AudioQuality) {
         viewModelScope.launch {
             preferencesRepository.setPreferredAudioQuality(quality)
@@ -150,10 +147,16 @@ class AccountViewModel @Inject constructor(
         }
     }
 
-    fun selectGlassAppearance(appearance: LiquidGlassAppearance) {
-        viewModelScope.launch {
-            preferencesRepository.setLiquidGlassAppearance(appearance)
-        }
+    fun setLiquidGlassTintLevel(level: Float) {
+        viewModelScope.launch { preferencesRepository.setLiquidGlassTintLevel(level) }
+    }
+
+    fun setReduceTransparencyEnabled(enabled: Boolean) {
+        viewModelScope.launch { preferencesRepository.setReduceTransparencyEnabled(enabled) }
+    }
+
+    fun setIncreaseContrastEnabled(enabled: Boolean) {
+        viewModelScope.launch { preferencesRepository.setIncreaseContrastEnabled(enabled) }
     }
 
     fun setSoundCheckEnabled(enabled: Boolean) {
