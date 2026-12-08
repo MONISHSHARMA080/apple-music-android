@@ -100,10 +100,12 @@ class MockPlaybackController @Inject constructor() : PlaybackController {
     override fun skipToNext() {
         val current = _snapshot.value
         if (current.queue.isEmpty()) return
-        val nextIndex = if (current.currentIndex + 1 < current.queue.size) {
-            current.currentIndex + 1
-        } else {
-            0
+        val nextIndex = when {
+            current.isShuffleEnabled && current.queue.size > 1 ->
+                (current.queue.indices - current.currentIndex).random()
+            current.currentIndex + 1 < current.queue.size ->
+                current.currentIndex + 1
+            else -> 0
         }
         val nextSong = current.queue[nextIndex]
         _snapshot.update {

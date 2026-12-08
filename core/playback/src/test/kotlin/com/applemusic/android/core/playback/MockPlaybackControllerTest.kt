@@ -7,6 +7,7 @@ import com.applemusic.android.core.model.RepeatMode
 import com.applemusic.android.core.model.Song
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -28,6 +29,21 @@ class MockPlaybackControllerTest {
 
         controller.togglePlayPause()
         assertEquals(PlaybackStatus.Paused, controller.snapshot.value.status)
+    }
+
+    @Test
+    fun shuffleSkipAvoidsRepeatingCurrentTrack() {
+        val controller = MockPlaybackController()
+        val tracks = listOf(
+            Song("s1", "One", "Artist", "Album", 180_000L),
+            Song("s2", "Two", "Artist", "Album", 180_000L),
+            Song("s3", "Three", "Artist", "Album", 180_000L),
+        )
+        controller.playQueue(tracks, startIndex = 0)
+        controller.toggleShuffle()
+        controller.skipToNext()
+
+        assertNotEquals("s1", controller.snapshot.value.currentSong?.id)
     }
 
     @Test
