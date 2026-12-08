@@ -3,6 +3,7 @@ plugins {
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.ksp)
     alias(libs.plugins.hilt)
+    alias(libs.plugins.roborazzi)
 }
 
 android {
@@ -18,6 +19,23 @@ android {
         missingDimensionStrategy("sdk", "mock")
     }
     buildFeatures { compose = true }
+    testOptions {
+        unitTests {
+            isIncludeAndroidResources = true
+            all {
+                providers.systemProperty("robolectric.offline").orNull?.let { v ->
+                    it.systemProperty("robolectric.offline", v)
+                }
+                providers.systemProperty("robolectric.dependency.dir").orNull?.let { v ->
+                    it.systemProperty("robolectric.dependency.dir", v)
+                }
+                providers.systemProperty("roborazzi.tmpdir").orNull?.let { v ->
+                    it.systemProperty("java.io.tmpdir", v)
+                    it.systemProperty("org.conscrypt.tmpdir", v)
+                }
+            }
+        }
+    }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_21
         targetCompatibility = JavaVersion.VERSION_21
@@ -40,4 +58,13 @@ dependencies {
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)
     implementation(libs.androidx.hilt.navigation.compose)
+
+    testImplementation(libs.junit)
+    testImplementation(platform(libs.androidx.compose.bom))
+    testImplementation(libs.androidx.compose.ui.test.junit4)
+    debugImplementation(libs.androidx.compose.ui.test.manifest)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.roborazzi)
+    testImplementation(libs.roborazzi.compose)
+    testImplementation(libs.roborazzi.junit.rule)
 }
