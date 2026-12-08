@@ -4,11 +4,14 @@ import android.os.Build
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.BoundsTransform
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
@@ -17,7 +20,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -60,13 +62,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.applemusic.android.core.designsystem.components.ArtworkImage
+import com.applemusic.android.core.designsystem.theme.LocalIsDarkTheme
 import com.applemusic.android.core.designsystem.theme.LocalLiquidGlassAppearance
 import com.applemusic.android.core.model.AudioQuality
 import com.applemusic.android.core.model.LiquidGlassAppearance
@@ -87,16 +89,12 @@ data class LiquidTabItem<T>(
 object NowPlayingTransitionKeys {
     const val PlayerContainer = "now_playing_container"
     const val Artwork = "now_playing_artwork"
-    const val Title = "now_playing_title"
-    const val Artist = "now_playing_artist"
-    const val PlayPause = "now_playing_play_pause"
 }
 
 private object DockTransitionKeys {
     const val MiniPlayer = "dock_mini_player"
     const val TabPill = "dock_tab_pill"
     const val ActiveTabIcon = "dock_active_tab_icon"
-    const val SearchButton = "dock_search_button"
 }
 
 @OptIn(ExperimentalSharedTransitionApi::class)
@@ -116,18 +114,21 @@ fun Modifier.optionalSharedBounds(
     sharedTransitionScope: SharedTransitionScope?,
     animatedVisibilityScope: AnimatedVisibilityScope?,
     boundsTransform: BoundsTransform = NowPlayingBoundsTransform,
+    enter: EnterTransition = fadeIn(),
+    exit: ExitTransition = fadeOut(),
     resizeMode: SharedTransitionScope.ResizeMode = SharedTransitionScope.ResizeMode.RemeasureToBounds,
     zIndexInOverlay: Float = 0f,
     clipShape: Shape? = null,
-    skipToLookaheadSize: Boolean = false,
 ): Modifier {
     if (sharedTransitionScope == null || animatedVisibilityScope == null) return this
     return with(sharedTransitionScope) {
         val sharedState = rememberSharedContentState(key = key)
-        val base = if (clipShape != null) {
+        if (clipShape != null) {
             this@optionalSharedBounds.sharedBounds(
                 sharedContentState = sharedState,
                 animatedVisibilityScope = animatedVisibilityScope,
+                enter = enter,
+                exit = exit,
                 boundsTransform = boundsTransform,
                 resizeMode = resizeMode,
                 zIndexInOverlay = zIndexInOverlay,
@@ -137,12 +138,13 @@ fun Modifier.optionalSharedBounds(
             this@optionalSharedBounds.sharedBounds(
                 sharedContentState = sharedState,
                 animatedVisibilityScope = animatedVisibilityScope,
+                enter = enter,
+                exit = exit,
                 boundsTransform = boundsTransform,
                 resizeMode = resizeMode,
                 zIndexInOverlay = zIndexInOverlay,
             )
         }
-        if (skipToLookaheadSize) base.skipToLookaheadSize() else base
     }
 }
 
@@ -197,7 +199,7 @@ fun LiquidGlassSurface(
     contentColor: Color = MaterialTheme.colorScheme.onSurface,
     content: @Composable BoxScope.() -> Unit,
 ) {
-    val isDark = isSystemInDarkTheme()
+    val isDark = LocalIsDarkTheme.current
     val appearance = LocalLiquidGlassAppearance.current
     val isTinted = appearance == LiquidGlassAppearance.Tinted
 
@@ -417,208 +419,131 @@ fun <T> LiquidBottomDock(
     playerVisibilityScope: AnimatedVisibilityScope? = null,
 ) {
     val activeTabItem = primaryTabs.firstOrNull { it.route == selectedRoute } ?: primaryTabs.first()
+    val searchSelected = selectedRoute == searchTab.route
+    val searchSlotEndPadding = 64.dp
 
-    AnimatedContent(
-        targetState = minimized,
-        transitionSpec = {
-            (fadeIn(spring(stiffness = 480f)) togetherWith fadeOut(spring(stiffness = 480f)))
-                .using(SizeTransform(clip = false))
-        },
-        modifier = modifier.fillMaxWidth(),
-        label = "liquidBottomDock",
-    ) { isMinimized ->
-        val dockMorphScope = this@AnimatedContent
-        val miniPlayerMorphModifier = Modifier.optionalSharedBounds(
-            key = DockTransitionKeys.MiniPlayer,
-            sharedTransitionScope = sharedTransitionScope,
-            animatedVisibilityScope = dockMorphScope,
-            boundsTransform = DockMorphBoundsTransform,
-            clipShape = if (isMinimized) CircleShape else RoundedCornerShape(22.dp),
-        )
-        val tabPillMorphModifier = Modifier.optionalSharedBounds(
-            key = DockTransitionKeys.TabPill,
-            sharedTransitionScope = sharedTransitionScope,
-            animatedVisibilityScope = dockMorphScope,
-            boundsTransform = DockMorphBoundsTransform,
-            clipShape = CircleShape,
-        )
-        val activeTabIconMorphModifier = Modifier.optionalSharedElement(
-            key = DockTransitionKeys.ActiveTabIcon,
-            sharedTransitionScope = sharedTransitionScope,
-            animatedVisibilityScope = dockMorphScope,
-            boundsTransform = DockMorphBoundsTransform,
-            zIndexInOverlay = 1f,
-        )
-        val searchButtonMorphModifier = Modifier.optionalSharedElement(
-            key = DockTransitionKeys.SearchButton,
-            sharedTransitionScope = sharedTransitionScope,
-            animatedVisibilityScope = dockMorphScope,
-            boundsTransform = DockMorphBoundsTransform,
-        )
+    Box(modifier = modifier.fillMaxWidth()) {
+        AnimatedContent(
+            targetState = minimized,
+            transitionSpec = {
+                (fadeIn(tween(durationMillis = 150, delayMillis = 45)) togetherWith fadeOut(tween(durationMillis = 55)))
+                    .using(SizeTransform(clip = false))
+            },
+            modifier = Modifier.fillMaxWidth(),
+            label = "liquidBottomDock",
+        ) { isMinimized ->
+            val dockMorphScope = this@AnimatedContent
+            val miniPlayerMorphModifier = Modifier.optionalSharedBounds(
+                key = DockTransitionKeys.MiniPlayer,
+                sharedTransitionScope = sharedTransitionScope,
+                animatedVisibilityScope = dockMorphScope,
+                boundsTransform = DockMorphBoundsTransform,
+                zIndexInOverlay = 0f,
+                clipShape = RoundedCornerShape(if (isMinimized) 26.dp else 20.dp),
+            )
+            val tabPillMorphModifier = Modifier.optionalSharedBounds(
+                key = DockTransitionKeys.TabPill,
+                sharedTransitionScope = sharedTransitionScope,
+                animatedVisibilityScope = dockMorphScope,
+                enter = fadeIn(tween(durationMillis = 120, delayMillis = 40)),
+                exit = fadeOut(tween(durationMillis = 45)),
+                boundsTransform = DockMorphBoundsTransform,
+                zIndexInOverlay = 0.25f,
+                clipShape = RoundedCornerShape(27.dp),
+            )
+            val activeTabIconMorphModifier = Modifier.optionalSharedElement(
+                key = DockTransitionKeys.ActiveTabIcon,
+                sharedTransitionScope = sharedTransitionScope,
+                animatedVisibilityScope = dockMorphScope,
+                boundsTransform = DockMorphBoundsTransform,
+                zIndexInOverlay = 0.75f,
+            )
 
-        if (isMinimized) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                LiquidGlassCircleButton(
-                    backdrop = backdrop,
-                    icon = activeTabItem.icon,
-                    contentDescription = "Expand ${activeTabItem.label} tabs",
-                    tint = MaterialTheme.colorScheme.primary,
-                    onClick = onExpandDock,
-                    size = 54.dp,
-                    iconSize = 22.dp,
-                    modifier = tabPillMorphModifier,
-                    iconModifier = activeTabIconMorphModifier,
-                )
-
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .then(miniPlayerMorphModifier),
-                ) {
-                    LiquidMiniPlayer(
-                        backdrop = backdrop,
-                        snapshot = snapshot,
-                        compact = true,
-                        onTogglePlayPause = onTogglePlayPause,
-                        onSkipNext = onSkipNext,
-                        onSkipPrevious = onSkipPrevious,
-                        onOpenNowPlaying = onOpenNowPlaying,
-                        sharedTransitionScope = sharedTransitionScope,
-                        playerVisibilityScope = playerVisibilityScope,
-                    )
-                }
-
-                val searchSelected = selectedRoute == searchTab.route
-                LiquidGlassCircleButton(
-                    backdrop = backdrop,
-                    icon = Icons.Rounded.Search,
-                    contentDescription = searchTab.label,
-                    tint = if (searchSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                    onClick = { onSelectRoute(searchTab.route) },
-                    size = 54.dp,
-                    iconSize = 22.dp,
-                    modifier = searchButtonMorphModifier,
-                )
-            }
-        } else {
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Box(
+            if (isMinimized) {
+                Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .then(miniPlayerMorphModifier),
+                        .padding(end = searchSlotEndPadding),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    LiquidMiniPlayer(
+                    LiquidGlassCircleButton(
                         backdrop = backdrop,
-                        snapshot = snapshot,
-                        compact = false,
-                        onTogglePlayPause = onTogglePlayPause,
-                        onSkipNext = onSkipNext,
-                        onSkipPrevious = onSkipPrevious,
-                        onOpenNowPlaying = onOpenNowPlaying,
-                        sharedTransitionScope = sharedTransitionScope,
-                        playerVisibilityScope = playerVisibilityScope,
+                        icon = activeTabItem.icon,
+                        contentDescription = "Expand ${activeTabItem.label} tabs",
+                        tint = MaterialTheme.colorScheme.primary,
+                        onClick = onExpandDock,
+                        size = 54.dp,
+                        iconSize = 22.dp,
+                        modifier = tabPillMorphModifier,
+                        iconModifier = activeTabIconMorphModifier,
                     )
-                }
 
-                LiquidBottomTabBar(
-                    backdrop = backdrop,
-                    primaryTabs = primaryTabs,
-                    searchTab = searchTab,
-                    selectedRoute = selectedRoute,
-                    activeTabRoute = activeTabItem.route,
-                    onSelectRoute = onSelectRoute,
-                    tabPillModifier = tabPillMorphModifier,
-                    activeTabIconModifier = activeTabIconMorphModifier,
-                    searchButtonModifier = searchButtonMorphModifier,
-                )
-            }
-        }
-    }
-}
-
-@Composable
-fun <T> LiquidBottomTabBar(
-    backdrop: Backdrop,
-    primaryTabs: List<LiquidTabItem<T>>,
-    searchTab: LiquidTabItem<T>,
-    selectedRoute: T,
-    onSelectRoute: (T) -> Unit,
-    modifier: Modifier = Modifier,
-    activeTabRoute: T = primaryTabs.firstOrNull { it.route == selectedRoute }?.route ?: primaryTabs.first().route,
-    tabPillModifier: Modifier = Modifier,
-    activeTabIconModifier: Modifier = Modifier,
-    searchButtonModifier: Modifier = Modifier,
-) {
-    Row(
-        modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        LiquidGlassSurface(
-            backdrop = backdrop,
-            shape = CircleShape,
-            modifier = Modifier
-                .weight(1f)
-                .then(tabPillModifier),
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 5.dp, vertical = 5.dp),
-                horizontalArrangement = Arrangement.SpaceEvenly,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                primaryTabs.forEach { tab ->
-                    val selected = selectedRoute == tab.route
-                    val isMorphAnchor = tab.route == activeTabRoute
-                    val tint = if (selected) {
-                        MaterialTheme.colorScheme.primary
-                    } else {
-                        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.78f)
-                    }
-                    val pillBg = if (selected) {
-                        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
-                    } else {
-                        Color.Transparent
-                    }
-
-                    Column(
+                    Box(
                         modifier = Modifier
                             .weight(1f)
-                            .clip(CircleShape)
-                            .background(pillBg)
-                            .clickable { onSelectRoute(tab.route) }
-                            .padding(vertical = 5.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
+                            .then(miniPlayerMorphModifier),
                     ) {
-                        Icon(
-                            imageVector = tab.icon,
-                            contentDescription = tab.label,
-                            tint = tint,
-                            modifier = Modifier
-                                .then(if (isMorphAnchor) activeTabIconModifier else Modifier)
-                                .size(20.dp),
-                        )
-                        Text(
-                            text = tab.label,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = tint,
-                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                            maxLines = 1,
+                        LiquidMiniPlayer(
+                            backdrop = backdrop,
+                            snapshot = snapshot,
+                            compact = true,
+                            onTogglePlayPause = onTogglePlayPause,
+                            onSkipNext = onSkipNext,
+                            onSkipPrevious = onSkipPrevious,
+                            onOpenNowPlaying = onOpenNowPlaying,
+                            sharedTransitionScope = sharedTransitionScope,
+                            playerVisibilityScope = playerVisibilityScope,
                         )
                     }
+                }
+            } else {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .then(miniPlayerMorphModifier),
+                    ) {
+                        LiquidMiniPlayer(
+                            backdrop = backdrop,
+                            snapshot = snapshot,
+                            compact = false,
+                            onTogglePlayPause = onTogglePlayPause,
+                            onSkipNext = onSkipNext,
+                            onSkipPrevious = onSkipPrevious,
+                            onOpenNowPlaying = onOpenNowPlaying,
+                            sharedTransitionScope = sharedTransitionScope,
+                            playerVisibilityScope = playerVisibilityScope,
+                        )
+                    }
+
+                    LiquidBottomTabPill(
+                        backdrop = backdrop,
+                        primaryTabs = primaryTabs,
+                        selectedRoute = selectedRoute,
+                        activeTabRoute = activeTabItem.route,
+                        onSelectRoute = onSelectRoute,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(end = searchSlotEndPadding),
+                        tabPillModifier = tabPillMorphModifier,
+                        activeTabIconModifier = activeTabIconMorphModifier,
+                    )
                 }
             }
         }
 
-        val searchSelected = selectedRoute == searchTab.route
+        // Detached iOS 26 Search glass circle stays anchored in the bottom-right corner across scroll morphs
+        val searchOverlayModifier = if (sharedTransitionScope != null) {
+            with(sharedTransitionScope) {
+                Modifier.renderInSharedTransitionScopeOverlay(zIndexInOverlay = 0.5f)
+            }
+        } else {
+            Modifier
+        }
         LiquidGlassCircleButton(
             backdrop = backdrop,
             icon = Icons.Rounded.Search,
@@ -627,8 +552,77 @@ fun <T> LiquidBottomTabBar(
             onClick = { onSelectRoute(searchTab.route) },
             size = 54.dp,
             iconSize = 22.dp,
-            modifier = searchButtonModifier,
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .then(searchOverlayModifier),
         )
+    }
+}
+
+@Composable
+private fun <T> LiquidBottomTabPill(
+    backdrop: Backdrop,
+    primaryTabs: List<LiquidTabItem<T>>,
+    selectedRoute: T,
+    activeTabRoute: T,
+    onSelectRoute: (T) -> Unit,
+    modifier: Modifier = Modifier,
+    tabPillModifier: Modifier = Modifier,
+    activeTabIconModifier: Modifier = Modifier,
+) {
+    LiquidGlassSurface(
+        backdrop = backdrop,
+        shape = RoundedCornerShape(27.dp),
+        modifier = modifier.then(tabPillModifier),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 5.dp, vertical = 5.dp),
+            horizontalArrangement = Arrangement.SpaceEvenly,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            primaryTabs.forEach { tab ->
+                val selected = selectedRoute == tab.route
+                val isMorphAnchor = tab.route == activeTabRoute
+                val tint = if (selected) {
+                    MaterialTheme.colorScheme.primary
+                } else {
+                    MaterialTheme.colorScheme.onSurface.copy(alpha = 0.78f)
+                }
+                val pillBg = if (selected) {
+                    MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
+                } else {
+                    Color.Transparent
+                }
+
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(22.dp))
+                        .background(pillBg)
+                        .clickable { onSelectRoute(tab.route) }
+                        .padding(vertical = 5.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Icon(
+                        imageVector = tab.icon,
+                        contentDescription = tab.label,
+                        tint = tint,
+                        modifier = Modifier
+                            .then(if (isMorphAnchor) activeTabIconModifier else Modifier)
+                            .size(20.dp),
+                    )
+                    Text(
+                        text = tab.label,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = tint,
+                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                        maxLines = 1,
+                    )
+                }
+            }
+        }
     }
 }
 
@@ -650,8 +644,8 @@ fun LiquidMiniPlayer(
     val isPlaying = snapshot.status == PlaybackStatus.Playing
     var dragAccumulated by remember { mutableFloatStateOf(0f) }
 
-    val shape = if (compact) CircleShape else RoundedCornerShape(22.dp)
-    val artworkShape = RoundedCornerShape(if (compact) 18.dp else 9.dp)
+    val shape = RoundedCornerShape(if (compact) 26.dp else 20.dp)
+    val artworkShape = RoundedCornerShape(if (compact) 10.dp else 9.dp)
 
     LiquidGlassSurface(
         backdrop = backdrop,
@@ -664,7 +658,7 @@ fun LiquidMiniPlayer(
                 sharedTransitionScope = sharedTransitionScope,
                 animatedVisibilityScope = playerVisibilityScope,
                 zIndexInOverlay = 1f,
-                clipShape = RoundedCornerShape(22.dp),
+                clipShape = shape,
             )
             .clip(shape)
             .pointerInput(Unit) {
@@ -717,16 +711,6 @@ fun LiquidMiniPlayer(
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.optionalSharedBounds(
-                        key = NowPlayingTransitionKeys.Title,
-                        sharedTransitionScope = sharedTransitionScope,
-                        animatedVisibilityScope = playerVisibilityScope,
-                        resizeMode = SharedTransitionScope.ResizeMode.scaleToBounds(
-                            ContentScale.Fit,
-                            Alignment.CenterStart,
-                        ),
-                        zIndexInOverlay = 2f,
-                    ),
                 )
                 Text(
                     text = song?.artistName ?: "Apple Music",
@@ -734,16 +718,6 @@ fun LiquidMiniPlayer(
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.optionalSharedBounds(
-                        key = NowPlayingTransitionKeys.Artist,
-                        sharedTransitionScope = sharedTransitionScope,
-                        animatedVisibilityScope = playerVisibilityScope,
-                        resizeMode = SharedTransitionScope.ResizeMode.scaleToBounds(
-                            ContentScale.Fit,
-                            Alignment.CenterStart,
-                        ),
-                        zIndexInOverlay = 2f,
-                    ),
                 )
             }
 
@@ -752,12 +726,6 @@ fun LiquidMiniPlayer(
                     imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
                     contentDescription = if (isPlaying) "Pause" else "Play",
                     tint = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.optionalSharedElement(
-                        key = NowPlayingTransitionKeys.PlayPause,
-                        sharedTransitionScope = sharedTransitionScope,
-                        animatedVisibilityScope = playerVisibilityScope,
-                        zIndexInOverlay = 2f,
-                    ),
                 )
             }
 
@@ -786,10 +754,11 @@ fun AudioQualityBadge(
         AudioQuality.HighQuality256 -> "AAC 256"
         AudioQuality.HighEfficiency -> "HE-AAC"
     }
+    val contentColor = MaterialTheme.colorScheme.onSurface
     Surface(
         modifier = modifier,
         shape = RoundedCornerShape(6.dp),
-        color = Color.White.copy(alpha = 0.14f),
+        color = contentColor.copy(alpha = 0.12f),
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
@@ -800,12 +769,12 @@ fun AudioQualityBadge(
                 imageVector = Icons.Rounded.GraphicEq,
                 contentDescription = null,
                 modifier = Modifier.size(12.dp),
-                tint = Color.White.copy(alpha = 0.85f),
+                tint = contentColor.copy(alpha = 0.85f),
             )
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelSmall,
-                color = Color.White.copy(alpha = 0.88f),
+                color = contentColor.copy(alpha = 0.88f),
             )
         }
     }

@@ -131,14 +131,14 @@ fun ArtistDetailScreen(
                                 Text(
                                     text = artist.genre.uppercase(),
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = Color.White.copy(alpha = 0.78f),
+                                    color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.78f),
                                     fontWeight = FontWeight.SemiBold,
                                 )
                                 Text(
                                     text = artist.name,
                                     style = MaterialTheme.typography.displaySmall,
                                     fontWeight = FontWeight.Bold,
-                                    color = Color.White,
+                                    color = MaterialTheme.colorScheme.onBackground,
                                     maxLines = 2,
                                     overflow = TextOverflow.Ellipsis,
                                 )
@@ -292,6 +292,7 @@ fun ArtistDetailScreen(
         }
 
         // Floating iOS 26 Liquid Glass Top Bar
+        val glassContentColor = MaterialTheme.colorScheme.onSurface
         Row(
             modifier = Modifier
                 .align(Alignment.TopCenter)
@@ -305,7 +306,7 @@ fun ArtistDetailScreen(
                 backdrop = backdrop,
                 icon = Icons.AutoMirrored.Rounded.ArrowBack,
                 contentDescription = "Back",
-                tint = Color.White,
+                tint = glassContentColor,
                 onClick = onBack,
                 size = 42.dp,
             )
@@ -313,7 +314,7 @@ fun ArtistDetailScreen(
             LiquidGlassSurface(
                 backdrop = backdrop,
                 shape = CircleShape,
-                contentColor = Color.White,
+                contentColor = glassContentColor,
             ) {
                 Row(
                     modifier = Modifier.padding(horizontal = 4.dp),
@@ -326,7 +327,7 @@ fun ArtistDetailScreen(
                         Icon(
                             imageVector = if (isFavorited) Icons.Rounded.Star else Icons.Rounded.StarOutline,
                             contentDescription = "Favorite Artist",
-                            tint = if (isFavorited) MaterialTheme.colorScheme.primary else Color.White,
+                            tint = if (isFavorited) MaterialTheme.colorScheme.primary else glassContentColor,
                             modifier = Modifier.size(20.dp),
                         )
                     }
@@ -337,7 +338,7 @@ fun ArtistDetailScreen(
                         Icon(
                             imageVector = Icons.Rounded.MoreHoriz,
                             contentDescription = "More Artist Options",
-                            tint = Color.White,
+                            tint = glassContentColor,
                             modifier = Modifier.size(20.dp),
                         )
                     }
