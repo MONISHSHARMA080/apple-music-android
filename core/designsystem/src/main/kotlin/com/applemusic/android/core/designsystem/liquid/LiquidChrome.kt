@@ -60,6 +60,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -663,7 +664,7 @@ fun LiquidMiniPlayer(
                 sharedTransitionScope = sharedTransitionScope,
                 animatedVisibilityScope = playerVisibilityScope,
                 zIndexInOverlay = 1f,
-                clipShape = shape,
+                clipShape = RoundedCornerShape(22.dp),
             )
             .clip(shape)
             .pointerInput(Unit) {
@@ -720,8 +721,11 @@ fun LiquidMiniPlayer(
                         key = NowPlayingTransitionKeys.Title,
                         sharedTransitionScope = sharedTransitionScope,
                         animatedVisibilityScope = playerVisibilityScope,
+                        resizeMode = SharedTransitionScope.ResizeMode.scaleToBounds(
+                            ContentScale.Fit,
+                            Alignment.CenterStart,
+                        ),
                         zIndexInOverlay = 2f,
-                        skipToLookaheadSize = true,
                     ),
                 )
                 Text(
@@ -734,8 +738,11 @@ fun LiquidMiniPlayer(
                         key = NowPlayingTransitionKeys.Artist,
                         sharedTransitionScope = sharedTransitionScope,
                         animatedVisibilityScope = playerVisibilityScope,
+                        resizeMode = SharedTransitionScope.ResizeMode.scaleToBounds(
+                            ContentScale.Fit,
+                            Alignment.CenterStart,
+                        ),
                         zIndexInOverlay = 2f,
-                        skipToLookaheadSize = true,
                     ),
                 )
             }
