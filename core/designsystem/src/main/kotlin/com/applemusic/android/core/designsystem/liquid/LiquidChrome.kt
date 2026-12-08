@@ -9,6 +9,7 @@ import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
@@ -17,7 +18,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -67,6 +67,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.applemusic.android.core.designsystem.components.ArtworkImage
+import com.applemusic.android.core.designsystem.theme.LocalIsDarkTheme
 import com.applemusic.android.core.designsystem.theme.LocalLiquidGlassAppearance
 import com.applemusic.android.core.model.AudioQuality
 import com.applemusic.android.core.model.LiquidGlassAppearance
@@ -89,7 +90,6 @@ object NowPlayingTransitionKeys {
     const val Artwork = "now_playing_artwork"
     const val Title = "now_playing_title"
     const val Artist = "now_playing_artist"
-    const val PlayPause = "now_playing_play_pause"
 }
 
 private object DockTransitionKeys {
@@ -106,7 +106,12 @@ val NowPlayingBoundsTransform = BoundsTransform { _, _ ->
 
 @OptIn(ExperimentalSharedTransitionApi::class)
 private val DockMorphBoundsTransform = BoundsTransform { _, _ ->
-    spring(dampingRatio = 0.80f, stiffness = 380f)
+    spring(dampingRatio = 0.82f, stiffness = 380f)
+}
+
+@OptIn(ExperimentalSharedTransitionApi::class)
+private val DockMiniPlayerBoundsTransform = BoundsTransform { _, _ ->
+    spring(dampingRatio = 0.86f, stiffness = 480f)
 }
 
 @OptIn(ExperimentalSharedTransitionApi::class)
@@ -197,21 +202,21 @@ fun LiquidGlassSurface(
     contentColor: Color = MaterialTheme.colorScheme.onSurface,
     content: @Composable BoxScope.() -> Unit,
 ) {
-    val isDark = isSystemInDarkTheme()
+    val isDark = LocalIsDarkTheme.current
     val appearance = LocalLiquidGlassAppearance.current
     val isTinted = appearance == LiquidGlassAppearance.Tinted
 
     val surfaceTint = tintOverride ?: when {
-        isDark && isTinted -> Color(0xA61A1A1E)
-        isDark -> Color(0x6616161A)
-        isTinted -> Color(0xC4F2F2F7)
-        else -> Color(0x88FFFFFF)
+        isDark && isTinted -> Color(0x9E1A1A1F)
+        isDark -> Color(0x5218181D)
+        isTinted -> Color(0xC8F2F2F7)
+        else -> Color(0x82FFFFFF)
     }
     val specularRim = Brush.linearGradient(
         colors = if (isDark) {
-            listOf(Color(0x66FFFFFF), Color(0x18FFFFFF), Color(0x45FFFFFF))
+            listOf(Color(0x48FFFFFF), Color(0x0EFFFFFF), Color(0x28FFFFFF))
         } else {
-            listOf(Color(0xCCFFFFFF), Color(0x40FFFFFF), Color(0x99FFFFFF))
+            listOf(Color(0xE6FFFFFF), Color(0x1F000000), Color(0xB3FFFFFF))
         },
     )
     val effectiveBlur = if (isTinted) blurRadius + 6.dp else blurRadius
@@ -234,13 +239,18 @@ fun LiquidGlassSurface(
                     drawRect(surfaceTint)
                 },
             )
-            .border(width = 0.85.dp, brush = specularRim, shape = shape)
+            .border(width = 0.65.dp, brush = specularRim, shape = shape)
     } else {
-        val fallbackSurface = if (isDark) Color(0xEB1C1C1E) else Color(0xF0F2F2F7)
+        val fallbackSurface = tintOverride ?: when {
+            isDark && isTinted -> Color(0xD41C1C22)
+            isDark -> Color(0xB01A1A20)
+            isTinted -> Color(0xE6F2F2F7)
+            else -> Color(0xD4FFFFFF)
+        }
         modifier
             .clip(shape)
             .background(fallbackSurface)
-            .border(width = 0.85.dp, brush = specularRim, shape = shape)
+            .border(width = 0.65.dp, brush = specularRim, shape = shape)
     }
 
     Box(modifier = glassModifier) {
@@ -421,7 +431,7 @@ fun <T> LiquidBottomDock(
     AnimatedContent(
         targetState = minimized,
         transitionSpec = {
-            (fadeIn(spring(stiffness = 480f)) togetherWith fadeOut(spring(stiffness = 480f)))
+            (fadeIn(tween(durationMillis = 150, delayMillis = 40)) togetherWith fadeOut(tween(durationMillis = 80)))
                 .using(SizeTransform(clip = false))
         },
         modifier = modifier.fillMaxWidth(),
@@ -432,14 +442,16 @@ fun <T> LiquidBottomDock(
             key = DockTransitionKeys.MiniPlayer,
             sharedTransitionScope = sharedTransitionScope,
             animatedVisibilityScope = dockMorphScope,
-            boundsTransform = DockMorphBoundsTransform,
-            clipShape = if (isMinimized) CircleShape else RoundedCornerShape(22.dp),
+            boundsTransform = DockMiniPlayerBoundsTransform,
+            zIndexInOverlay = 1f,
+            clipShape = RoundedCornerShape(24.dp),
         )
         val tabPillMorphModifier = Modifier.optionalSharedBounds(
             key = DockTransitionKeys.TabPill,
             sharedTransitionScope = sharedTransitionScope,
             animatedVisibilityScope = dockMorphScope,
             boundsTransform = DockMorphBoundsTransform,
+            zIndexInOverlay = 0f,
             clipShape = CircleShape,
         )
         val activeTabIconMorphModifier = Modifier.optionalSharedElement(
@@ -447,13 +459,14 @@ fun <T> LiquidBottomDock(
             sharedTransitionScope = sharedTransitionScope,
             animatedVisibilityScope = dockMorphScope,
             boundsTransform = DockMorphBoundsTransform,
-            zIndexInOverlay = 1f,
+            zIndexInOverlay = 2f,
         )
         val searchButtonMorphModifier = Modifier.optionalSharedElement(
             key = DockTransitionKeys.SearchButton,
             sharedTransitionScope = sharedTransitionScope,
             animatedVisibilityScope = dockMorphScope,
             boundsTransform = DockMorphBoundsTransform,
+            zIndexInOverlay = 1f,
         )
 
         if (isMinimized) {
@@ -650,8 +663,8 @@ fun LiquidMiniPlayer(
     val isPlaying = snapshot.status == PlaybackStatus.Playing
     var dragAccumulated by remember { mutableFloatStateOf(0f) }
 
-    val shape = if (compact) CircleShape else RoundedCornerShape(22.dp)
-    val artworkShape = RoundedCornerShape(if (compact) 18.dp else 9.dp)
+    val shape = RoundedCornerShape(24.dp)
+    val artworkShape = RoundedCornerShape(10.dp)
 
     LiquidGlassSurface(
         backdrop = backdrop,
@@ -664,7 +677,7 @@ fun LiquidMiniPlayer(
                 sharedTransitionScope = sharedTransitionScope,
                 animatedVisibilityScope = playerVisibilityScope,
                 zIndexInOverlay = 1f,
-                clipShape = RoundedCornerShape(22.dp),
+                clipShape = shape,
             )
             .clip(shape)
             .pointerInput(Unit) {
@@ -752,12 +765,6 @@ fun LiquidMiniPlayer(
                     imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
                     contentDescription = if (isPlaying) "Pause" else "Play",
                     tint = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.optionalSharedElement(
-                        key = NowPlayingTransitionKeys.PlayPause,
-                        sharedTransitionScope = sharedTransitionScope,
-                        animatedVisibilityScope = playerVisibilityScope,
-                        zIndexInOverlay = 2f,
-                    ),
                 )
             }
 
@@ -786,10 +793,13 @@ fun AudioQualityBadge(
         AudioQuality.HighQuality256 -> "AAC 256"
         AudioQuality.HighEfficiency -> "HE-AAC"
     }
+    val isDark = LocalIsDarkTheme.current
+    val containerColor = if (isDark) Color.White.copy(alpha = 0.14f) else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
+    val badgeContentColor = if (isDark) Color.White.copy(alpha = 0.88f) else MaterialTheme.colorScheme.onSurfaceVariant
     Surface(
         modifier = modifier,
         shape = RoundedCornerShape(6.dp),
-        color = Color.White.copy(alpha = 0.14f),
+        color = containerColor,
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
@@ -800,12 +810,12 @@ fun AudioQualityBadge(
                 imageVector = Icons.Rounded.GraphicEq,
                 contentDescription = null,
                 modifier = Modifier.size(12.dp),
-                tint = Color.White.copy(alpha = 0.85f),
+                tint = badgeContentColor,
             )
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelSmall,
-                color = Color.White.copy(alpha = 0.88f),
+                color = badgeContentColor,
             )
         }
     }

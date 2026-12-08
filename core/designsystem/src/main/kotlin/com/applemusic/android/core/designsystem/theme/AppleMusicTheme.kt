@@ -19,6 +19,7 @@ val AppleMusicLightSurface = Color(0xFFF2F2F7)
 
 val LocalUiThemeStyle = staticCompositionLocalOf { UiThemeStyle.LiquidGlass }
 val LocalLiquidGlassAppearance = staticCompositionLocalOf { LiquidGlassAppearance.Clear }
+val LocalIsDarkTheme = staticCompositionLocalOf { true }
 
 private val DarkColorScheme = darkColorScheme(
     primary = AppleMusicPink,
@@ -53,6 +54,7 @@ fun AppleMusicTheme(
     CompositionLocalProvider(
         LocalUiThemeStyle provides themeStyle,
         LocalLiquidGlassAppearance provides glassAppearance,
+        LocalIsDarkTheme provides darkTheme,
     ) {
         MaterialTheme(
             colorScheme = colorScheme,

@@ -34,6 +34,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -51,6 +52,7 @@ import com.applemusic.android.core.designsystem.liquid.AudioQualityBadge
 import com.applemusic.android.core.designsystem.liquid.LiquidGlassCapsuleButton
 import com.applemusic.android.core.designsystem.liquid.LiquidGlassCircleButton
 import com.applemusic.android.core.designsystem.liquid.LiquidGlassSurface
+import com.applemusic.android.core.designsystem.theme.LocalIsDarkTheme
 import com.applemusic.android.core.model.Artwork
 import com.applemusic.android.core.model.AudioQuality
 import com.applemusic.android.core.model.Song
@@ -233,7 +235,8 @@ fun MediaDetailScreen(
             }
         }
 
-        // Floating iOS 26 Liquid Glass Top Bar
+        // Floating iOS 26 Liquid Glass Top Bar (always dark glass over artwork hero gradient)
+        CompositionLocalProvider(LocalIsDarkTheme provides true) {
         Row(
             modifier = Modifier
                 .align(Alignment.TopCenter)
@@ -285,6 +288,7 @@ fun MediaDetailScreen(
                     }
                 }
             }
+        }
         }
     }
 }
