@@ -62,6 +62,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -120,15 +121,21 @@ fun NowPlayingSheet(
         key = NowPlayingTransitionKeys.Title,
         sharedTransitionScope = sharedTransitionScope,
         animatedVisibilityScope = animatedVisibilityScope,
+        resizeMode = SharedTransitionScope.ResizeMode.scaleToBounds(
+            ContentScale.Fit,
+            Alignment.CenterStart,
+        ),
         zIndexInOverlay = 2f,
-        skipToLookaheadSize = true,
     )
     val artistSharedModifier = Modifier.optionalSharedBounds(
         key = NowPlayingTransitionKeys.Artist,
         sharedTransitionScope = sharedTransitionScope,
         animatedVisibilityScope = animatedVisibilityScope,
+        resizeMode = SharedTransitionScope.ResizeMode.scaleToBounds(
+            ContentScale.Fit,
+            Alignment.CenterStart,
+        ),
         zIndexInOverlay = 2f,
-        skipToLookaheadSize = true,
     )
 
     Box(
