@@ -34,6 +34,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -49,6 +50,7 @@ import androidx.compose.ui.unit.dp
 import com.applemusic.android.core.designsystem.liquid.LiquidGlassCapsuleButton
 import com.applemusic.android.core.designsystem.liquid.LiquidGlassCircleButton
 import com.applemusic.android.core.designsystem.liquid.LiquidGlassSurface
+import com.applemusic.android.core.designsystem.theme.LocalIsDarkTheme
 import com.applemusic.android.core.model.Album
 import com.applemusic.android.core.model.ArtistProfile
 import com.applemusic.android.core.model.Song
@@ -291,7 +293,8 @@ fun ArtistDetailScreen(
             }
         }
 
-        // Floating iOS 26 Liquid Glass Top Bar
+        // Floating iOS 26 Liquid Glass Top Bar (always dark glass over full-bleed artist hero)
+        CompositionLocalProvider(LocalIsDarkTheme provides true) {
         Row(
             modifier = Modifier
                 .align(Alignment.TopCenter)
@@ -343,6 +346,7 @@ fun ArtistDetailScreen(
                     }
                 }
             }
+        }
         }
     }
 }
